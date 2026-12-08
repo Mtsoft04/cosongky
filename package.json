@@ -1,0 +1,20 @@
+{
+  "name": "song-ky",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "db:check": "node scripts/check-db.mjs",
+    "db:init": "node scripts/check-db.mjs --init"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "google-auth-library": "^10.9.1",
+    "nodemailer": "^10.6.0",
+    "pg": "^8.23.1"
+  }
+}

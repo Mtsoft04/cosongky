@@ -1,0 +1,40 @@
+# Song Kỳ
+
+Trang tài khoản nằm ở `/`. Bàn cờ và luật chơi nằm ở `/play`. Người chơi có thể vào bàn cờ với tư cách khách.
+
+## Chạy trên máy local
+
+Yêu cầu Node.js 22 trở lên.
+
+```sh
+npm ci
+npm run db:check
+npm run db:init
+npm start
+```
+
+Mở [localhost:3000](http://localhost:3000). `db:init` tạo hoặc cập nhật các bảng `songky_*` và có thể chạy lại.
+
+## Cấu hình máy chủ
+
+Dùng [.env.example](.env.example) làm mẫu và điền giá trị vào `.env` hoặc biến môi trường của máy chủ.
+
+| Biến | Giá trị |
+| --- | --- |
+| `DATABASE_URL` | URL PostgreSQL của Neon. Máy chủ cũng đọc `URL_DATABASE` và định dạng cũ `URL_DATABASE: …` trong `.env`. |
+| `APP_ORIGIN` | Địa chỉ truy cập chính xác của trang, ví dụ `http://localhost:3000` hoặc `https://cosongky.mtsoft.id.vn`. |
+| `PORT` | Cổng Node.js lắng nghe, mặc định `3000`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Thông tin OAuth client loại **Web application** trong Google Cloud. |
+| `SMTP_URL` | URL SMTP của nhà cung cấp email giao dịch. Mã hóa phần tên người dùng và mật khẩu theo URL nếu chúng chứa ký tự đặc biệt. Ví dụ `smtps://user:password@smtp.example.com:465` hoặc `smtp://user:password@smtp.example.com:587` với STARTTLS. |
+| `MAIL_FROM` | Địa chỉ gửi đã được xác minh với nhà cung cấp SMTP, ví dụ `Song Kỳ <no-reply@example.com>`. |
+| `TRUST_PROXY` | Dùng `1` khi có đúng một reverse proxy tin cậy trước Node.js. Proxy phải thay thế header chuyển tiếp từ client. |
+
+Trong cấu hình Google, thêm redirect URI `http://localhost:3000/auth/google/callback` khi thử local. Khi triển khai, thêm `https://cosongky.mtsoft.id.vn/auth/google/callback` nếu đó là tên miền dùng để chạy ứng dụng. Nếu màn hình đồng ý của Google đang ở chế độ thử nghiệm, thêm tài khoản cần thử vào danh sách test users. [Hướng dẫn Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect?hl=vi)
+
+Chạy ứng dụng bằng Node.js trên máy chủ hỗ trợ Node hoặc dịch vụ tương đương. Nếu tên miền hiện phục vụ trang tĩnh, cấu hình tên miền trỏ tới dịch vụ Node để các URL `/api/auth/*` và `/auth/google/*` hoạt động. Chạy `npm run db:init` trước khi đưa phiên bản mới vào sử dụng.
+
+## Sử dụng tài khoản
+
+- **Đăng ký bằng email.** Nhập tên, email và mật khẩu từ 12 ký tự. Email xác nhận ghi địa chỉ tài khoản và chứa liên kết dùng một lần, có hiệu lực 30 phút. Khi mở liên kết, nhập lại mật khẩu đã đặt rồi đăng nhập. Mật khẩu được lưu dưới dạng băm và được nhập trên trang Song Kỳ.
+- **Đăng nhập Google.** Có thể tạo tài khoản bằng Gmail hoặc Google Workspace. Google xác thực địa chỉ email trong luồng này.
+- **Dùng Google với tài khoản đã đăng ký.** Đăng nhập bằng mật khẩu, chọn **Liên kết Google** trên trang chơi và chọn tài khoản Google có cùng email. Lần sau có thể dùng nút Google trên trang đăng nhập.
