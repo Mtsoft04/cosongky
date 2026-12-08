@@ -4,9 +4,14 @@ import { Router } from 'express'
 import { createRules, games, otherSide, sideName } from './rules.mjs'
 import { timeControls } from './time-controls.mjs'
 import { applyMatchMove, chessPgn, createMatch, endMatch, gameClasses, hydrateMatch, publicMatch, resolveTimeout, saveMatch, startMatch, takeBack } from './matches.mjs'
-import { findShowcase, presentMatch, scheduledSeat, showcaseLevel, showcasePresence, showcaseRanking, showcasesFor } from './showcase.mjs'
+import { findShowcase, presentMatch, scheduledSeat, showcaseLevel, showcasePosition, showcasePresence, showcaseRanking, showcasesFor } from './showcase.mjs'
+import { serveAvatar } from './profile.mjs'
+import { createMatchWord } from './match-word.mjs'
 
-const roomColumns = `r.*, h.name AS host_name, g.name AS guest_name, clock_timestamp() AS db_now`
+const roomProfiles = `h.name AS host_name, g.name AS guest_name, h.profile_visible AS host_visible, g.profile_visible AS guest_visible,
+  h.profile_bio AS host_bio, g.profile_bio AS guest_bio, h.avatar_version AS host_avatar, g.avatar_version AS guest_avatar,
+  h.avatar_jpeg IS NOT NULL AS host_photo, g.avatar_jpeg IS NOT NULL AS guest_photo`
+const roomColumns = `r.*, ${roomProfiles}, clock_timestamp() AS db_now`
 const roomPlayers = `FROM songky_rooms r
   JOIN songky_users h ON h.id = r.host_id LEFT JOIN songky_users g ON g.id = r.guest_id`
 const validMode = mode => typeof mode === 'string' && Object.hasOwn(games, mode)
@@ -16,9 +21,23 @@ const validUserId = id => typeof id === 'string' && /^[1-9][0-9]{0,18}$/.test(id
 const positionKey = (board, turn) => board.join(',') + ':' + turn
 const serverTime = async db => Number((await db.query('SELECT clock_timestamp() AS time')).rows[0].time)
 
-function newGame(mode) {
-  const board = createRules(mode).initialBoard()
+function newGame(mode, random) {
+  const board = createRules(mode).initialBoard(random)
   return { board, turn: 'r', moves: [], end: null, halfmoves: 0, positions: { [positionKey(board, 'r')]: 1 } }
+}
+
+function displayPlayer(room, side, viewer) {
+  const prefix = side === 'r' ? 'host' : 'guest'
+  const id = room[prefix + '_id']
+  const profile = side === 'b' ? room.game.match?.showcase_profile : null
+  if (profile) return { name: profile.name, visible: true }
+  if (!id) return { name: room.opponent === 'cpu' && side === 'b' ? 'Máy' : null, visible: true }
+  const visible = room.game.profile_visibility?.[side] ?? room[prefix + '_visible'] ?? true
+  if (!visible && id !== viewer) return { name: 'Kỳ thủ ' + sideName[side], visible: false }
+  return {
+    name: room[prefix + '_name'], visible, bio: room[prefix + '_bio'] || '',
+    avatar: room[prefix + '_photo'] ? '/api/game/rooms/' + room.code + '/avatar/' + side + '?v=' + room[prefix + '_avatar'] : null
+  }
 }
 
 function roomSummary(room, userId) {
@@ -28,8 +47,8 @@ function roomSummary(room, userId) {
     displayCode: room.showcase_code || room.code,
     mode: room.mode,
     opponent: profile ? 'human' : room.opponent,
-    host: room.host_name,
-    guest: profile?.name ?? room.guest_name,
+    host: displayPlayer(room, 'r', userId).name,
+    guest: displayPlayer(room, 'b', userId).name,
     allowOffers: Boolean(room.guest_id),
     canChangeOpponent: !profile,
     isHost: room.host_id === userId,
@@ -46,7 +65,8 @@ function roomState(room, userId) {
   if (match && room.game.match.showcase_profile) match.game_mode = 'casual'
   return {
     ...roomSummary(room, userId),
-    revision: room.revision,
+    revision: room.revision, players: { r: displayPlayer(room, 'r', userId), b: displayPlayer(room, 'b', userId) },
+    rematchRequested: Boolean(room.game.rematch_requested),
     game: {
       board: board.map(piece => piece?.length > 3 ? piece.slice(0, 3) + '?' : piece),
       turn, end, match,
@@ -147,8 +167,9 @@ async function openRoom(db, owner, { mode, opponent, timeControl, ranked, slot }
        VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (code) DO NOTHING`, [code, mode, owner, opponent, game, slot?.code ?? null]
     )
     if (rowCount) {
-      await saveMatch(db, initial)
-      return getRoom(db, code)
+      const created = await getRoom(db, code)
+      await saveMatch(db, created)
+      return created
     }
   }
   throw new RoomError(503, 'Chưa cấp được mã bàn. Vui lòng thử lại.')
@@ -161,9 +182,53 @@ function seatOccupied(room, now) {
 function publishedSeat(slot, room, now) {
   if (!seatOccupied(room, now)) return scheduledSeat(slot, now)
   return {
-    code: slot.code, mode: slot.mode, host: room.host_name, guest: slot.guest.name,
+    code: slot.code, mode: slot.mode, host: displayPlayer(room, 'r', null).name, guest: slot.guest.name,
     status: 'playing', seat_status: 'occupied'
   }
+}
+
+const replays = new Map()
+
+function watchScheduledSeat(slot, now) {
+  const summary = scheduledSeat(slot, now)
+  if (summary.seat_status === 'open') return summary
+  const { started, ply } = showcasePosition(slot, now)
+  let replay = replays.get(slot.code)
+  if (replay?.started !== started) {
+    let seed = (started ^ Number.parseInt(slot.code, 16)) >>> 0
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    const game = newGame(slot.mode, random)
+    game.match = createMatch({ mode: slot.mode, opponent: 'human', game })
+    game.match.turn_started_at = started
+    replay = { started, game, random, frames: [structuredClone(game)] }
+    replays.set(slot.code, replay)
+  }
+  const rules = createRules(slot.mode)
+  while (replay.frames.length <= ply && !replay.game.end) {
+    const game = replay.game
+    const legal = game.board.flatMap((piece, from) =>
+      piece?.[0] === game.turn ? rules.legal(game.board, from).map(to => [from, to]) : [])
+    if (!legal.length) break
+    const captures = legal.filter(([, to]) => game.board[to])
+    const choices = captures.length && replay.random() < 0.64 ? captures : legal
+    const [from, to] = choices[Math.floor(replay.random() * choices.length)]
+    applyMatchMove(game, rules, slot.mode, from, to,
+      rules.needsPromotion(game.board[from], to) ? 'Q' : undefined, started + replay.frames.length * 7000, false)
+    replay.frames.push(structuredClone(game))
+  }
+  const frame = replay.frames[Math.min(ply, replay.frames.length - 1)]
+  const visible = roomState({
+    code: slot.code, mode: slot.mode, opponent: 'human', host_id: slot.guest.id,
+    guest_id: slot.partner.id, host_name: summary.host, guest_name: summary.guest,
+    revision: started + Math.min(ply, replay.frames.length - 1), game: frame, db_now: new Date(now)
+  }, null)
+  visible.game.match = null
+  visible.status = frame.end ? 'finished' : 'playing'
+  visible.spectatorMessage = 'Bạn đang xem bàn. Có thể vào chơi khi có ghế trống.'
+  return visible
 }
 
 function strongestReply(mode, game) {
@@ -258,7 +323,7 @@ export function createRoomRouter({ pool, currentUser }) {
     requireRoom(validMode(mode), 400, 'Trò chơi không hợp lệ.')
     const { rows } = await pool.query(
       `SELECT r.code, r.mode, r.host_id, r.guest_id, r.opponent, r.closed_at,
-         h.name AS host_name, g.name AS guest_name, jsonb_build_object('end', r.game->>'end') AS game
+         ${roomProfiles}, jsonb_build_object('end', r.game->>'end', 'profile_visibility', r.game->'profile_visibility') AS game
        ${roomPlayers} WHERE r.mode = $1 AND r.closed_at IS NULL AND r.showcase_code IS NULL
        AND (r.updated_at > now() - interval '6 hours' OR $2 IN (r.host_id, r.guest_id))
        ORDER BY ($2 IN (r.host_id, COALESCE(r.guest_id, r.host_id))) DESC,
@@ -266,8 +331,8 @@ export function createRoomRouter({ pool, currentUser }) {
          r.updated_at DESC LIMIT 60`, [mode, req.player.id]
     )
     const { rows: sessions } = await pool.query(
-      `SELECT r.showcase_code, r.updated_at, r.host_id, h.name AS host_name,
-         jsonb_build_object('end', r.game->>'end') AS game
+      `SELECT r.showcase_code, r.updated_at, r.host_id, h.name AS host_name, h.profile_visible AS host_visible,
+         jsonb_build_object('end', r.game->>'end', 'profile_visibility', r.game->'profile_visibility') AS game
        FROM songky_rooms r JOIN songky_users h ON h.id = r.host_id
        WHERE r.mode = $1 AND r.showcase_code IS NOT NULL AND r.closed_at IS NULL`, [mode]
     )
@@ -341,10 +406,24 @@ export function createRoomRouter({ pool, currentUser }) {
     const id = req.params.id
     requireRoom(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id), 404, 'Không tìm thấy hồ sơ ván.')
     const { rows } = await pool.query(
-      'SELECT data FROM songky_matches WHERE id = $1 AND $2 IN (red_id, blue_id)', [id, req.player.id]
+      `SELECT m.data, m.room_code, m.red_id = $2 AS is_red, r.name AS red_name, b.name AS blue_name
+       FROM songky_matches m LEFT JOIN songky_users r ON r.id = m.red_id LEFT JOIN songky_users b ON b.id = m.blue_id
+       WHERE m.id = $1 AND $2 IN (m.red_id, m.blue_id)`, [id, req.player.id]
     )
     requireRoom(rows.length, 404, 'Không tìm thấy hồ sơ ván.')
     const record = presentMatch(rows[0].data)
+    const own = rows[0].is_red ? 'r' : 'b'
+    const other = otherSide(own)
+    const names = { r: rows[0].red_name, b: record.players.b?.name || rows[0].blue_name || (record.ai_level != null ? 'Máy' : null) }
+    if (record.profile_visibility?.[other] === false) {
+      names[other] = 'Kỳ thủ ' + sideName[other]
+      record.players[other] = { side: other, name: names[other] }
+    }
+    if (req.query.format === 'docx') {
+      const file = await createMatchWord(record, { roomCode: rows[0].room_code, names })
+      return res.attachment('Song-Ky-' + rows[0].room_code + '-' + id.slice(0, 8) + '.docx')
+        .type('application/vnd.openxmlformats-officedocument.wordprocessingml.document').send(file)
+    }
     if (req.query.format === 'pgn') {
       const pgn = chessPgn(record)
       requireRoom(pgn, 409, 'Chỉ xuất PGN khi ván cờ vua có đủ ký hiệu SAN.')
@@ -352,7 +431,7 @@ export function createRoomRouter({ pool, currentUser }) {
     }
     const { board, initial_board, telemetry, events, ...data } = record
     const mask = pieces => pieces?.map(piece => piece?.length > 3 ? piece.slice(0, 3) + '?' : piece) ?? null
-    const playerSide = data.players.r?.id === req.player.id ? 'r' : 'b'
+    const playerSide = own
     const samples = data.move_list.filter(move => move.side === playerSide && move.move_think_time != null)
       .map(move => move.move_think_time).sort((a, b) => a - b)
     const center = samples.length ? (samples[Math.floor(samples.length / 2)] + samples[Math.floor((samples.length - 1) / 2)]) / 2 : null
@@ -380,12 +459,7 @@ export function createRoomRouter({ pool, currentUser }) {
       if (seatOccupied(active, now) && active.host_id === req.player.id) {
         return res.json({ redirect: '/room/' + active.code })
       }
-      return res.json(publishedSeat(slot, active, now))
-    }
-    if (room.showcase_code && room.host_id !== req.player.id) {
-      const slot = findShowcase(room.showcase_code)
-      requireRoom(slot, 404, 'Không tìm thấy bàn chơi.')
-      return res.json(publishedSeat(slot, await existingSeat(pool, slot), Date.now()))
+      return res.json(seatOccupied(active, now) ? roomState(active, req.player.id) : watchScheduledSeat(slot, now))
     }
     if (!room.game.match || resolveTimeout(room, Number(room.db_now))) {
       room = await inTransaction(pool, async db => {
@@ -398,6 +472,18 @@ export function createRoomRouter({ pool, currentUser }) {
       })
     }
     res.json(roomState(room, req.player.id))
+  })
+
+  router.get('/rooms/:code/avatar/:side', async (req, res) => {
+    const { side } = req.params
+    if (side !== 'r' && side !== 'b') return res.sendStatus(404)
+    const { rows: [player] } = await pool.query(
+      `SELECT u.avatar_jpeg FROM songky_rooms r
+       JOIN songky_users u ON u.id = CASE WHEN $2 = 'r' THEN r.host_id ELSE r.guest_id END
+       WHERE r.code = $1 AND (u.id = $3 OR COALESCE((r.game->'profile_visibility'->>$2)::boolean, u.profile_visible))`,
+      [req.roomCode, side, req.player.id]
+    )
+    return serveAvatar(res, player?.avatar_jpeg)
   })
 
   router.post('/rooms/:code/:action', async (req, res) => {
@@ -427,6 +513,7 @@ export function createRoomRouter({ pool, currentUser }) {
           if (side) return room
           requireRoom(room.opponent === 'human' && !room.guest_id && untouched, 409, 'Bàn này không còn ghế trống.')
           room.guest_id = player
+          room.guest_visible = (await db.query('SELECT profile_visible FROM songky_users WHERE id=$1', [player])).rows[0].profile_visible
           await startMatch(db, room, now)
           await db.query('DELETE FROM songky_room_invites WHERE room_code = $1', [room.code])
           break
@@ -485,6 +572,15 @@ export function createRoomRouter({ pool, currentUser }) {
             room.game.match.ai_level = showcaseLevel
           }
           if (room.guest_id || room.opponent === 'cpu') await startMatch(db, room, now)
+          break
+        case 'rematch-request':
+          requireRoom(side === 'b' && game.end, 409, 'Chỉ kỳ thủ Lam mới có thể gửi lời mời đấu lại.')
+          if (game.rematch_requested) return room
+          game.rematch_requested = true
+          break
+        case 'profile':
+          requireRoom(side && typeof body.visible === 'boolean', 403, 'Chỉ người chơi có thể đổi chế độ hiển thị hồ sơ.')
+          game.profile_visibility = { ...game.profile_visibility, [side]: body.visible }
           break
         case 'draw-offer':
           requireRoom(side && room.guest_id && !game.end && !match.draw_offer, 409, 'Chưa thể gửi lời đề nghị hòa.')

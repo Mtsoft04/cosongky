@@ -54,7 +54,9 @@ Neon lưu ghế, thế cờ, lịch sử nước đi và lời mời. Trình duy
 
 ## Hồ sơ ván và đồng hồ
 
-Mỗi ván trong bàn online có mã ván riêng. Đấu lại tạo hồ sơ mới và giữ hồ sơ cũ. Mở **Ván đấu của bạn** trong sảnh để xem hồ sơ JSON hoặc tải PGN cho ván cờ vua có đủ SAN. Chỉ người tham gia mới truy cập được hồ sơ.
+Mỗi ván trong bàn online có mã ván riêng. Đấu lại tạo hồ sơ mới và giữ hồ sơ cũ. Mở **Ván đấu của bạn** trong sảnh để tải hồ sơ Word hoặc tải PGN cho ván cờ vua có đủ SAN. Chỉ người tham gia mới truy cập được hồ sơ.
+
+**Hồ sơ kỳ thủ** cho phép đổi tên hiển thị, ảnh đại diện và lời giới thiệu, đồng thời xem Elo và thứ hạng theo loại cờ. Khi ngồi chơi, dùng nút **Ẩn hồ sơ trong ván** hoặc **Hiện hồ sơ trong ván** để thay đổi hiển thị tại riêng bàn đó.
 
 - **Phân loại.** Hồ sơ ghi loại cờ, biến thể luật, đối thủ, chế độ thường/xếp hạng/máy, phe, người chơi, phiên bản luật và cấp máy. Xếp hạng Elo áp dụng cho bàn hai người có đồng hồ, khởi điểm 1200. Cấu hình thời gian ghi tốc độ như Blitz hoặc Bullet.
 - **Đồng hồ.** Có các cấu hình không giới hạn, Fischer, trễ giờ và byo-yomi. Máy chủ tính thời điểm bắt đầu, kết thúc, hết giờ, thời gian suy nghĩ và thời gian còn lại. Hồ sơ dùng thời gian UTC và số mili giây. Kết quả hết giờ được ghi tại hạn thực tế của đồng hồ khi máy chủ nhận yêu cầu tiếp theo.

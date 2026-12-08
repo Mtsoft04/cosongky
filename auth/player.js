@@ -22,6 +22,8 @@ fetch('/api/auth/status').then(response => response.json()).then(({ user, google
   linkGoogle.hidden = !google || user.googleLinked
   logout.hidden = false
   accountLink.hidden = true
+  const profile = document.querySelector('#player-profile-link')
+  if (profile) profile.hidden = false
 }).catch(() => {})
 
 logout.addEventListener('click', async () => {

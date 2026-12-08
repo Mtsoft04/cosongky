@@ -131,7 +131,7 @@ byId('match-history').addEventListener('toggle', async event => {
       const duration = match.total_duration == null ? null : Math.floor(match.total_duration / 1000)
       row.append(element('strong', 'Bàn ' + match.room_code),
         element('span', (match.outcome?.label || 'Đang chơi hoặc kết quả cũ') + ' · ' + match.ply + ' lượt'),
-        link('Hồ sơ JSON', '/api/game/matches/' + match.match_id))
+        link('Tải hồ sơ Word', '/api/game/matches/' + match.match_id + '?format=docx'))
       if (match.clock_label) row.append(element('span', match.clock_label + (duration == null ? ''
         : ' · ' + Math.floor(duration / 60) + ' phút ' + (duration % 60) + ' giây'), 'room-row-meta'))
       if (match.opening_name) row.append(element('span', match.eco_code + ' · ' + match.opening_name, 'room-row-meta'))

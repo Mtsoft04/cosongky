@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hồ sơ kỳ thủ | Song Kỳ</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Noto+Serif:wght@600;700&amp;family=Noto+Serif+TC:wght@700&amp;display=swap">
+  <link rel="stylesheet" href="/game/lobby.css">
+  <script src="/assets/player.js" defer></script>
+  <script src="/game/profile-ui.mjs" type="module"></script>
+</head>
+<body class="lobby-shell">
+  <header class="hub-header">
+    <a class="hub-brand" href="/lobby"><span aria-hidden="true">棋</span> Song Kỳ</a>
+    <nav class="hub-topnav" aria-label="Tài khoản và lối chơi">
+      <a href="/lobby">Sảnh chơi</a>
+      <a href="/play">Tập luyện</a>
+      <a id="account-link" href="/" hidden>Đăng nhập</a>
+      <span id="player-name" hidden></span>
+      <a id="link-google" href="/auth/google?link=1" hidden>Liên kết Google</a>
+      <button id="logout" type="button" hidden>Đăng xuất</button>
+    </nav>
+  </header>
+  <div id="account-feedback" class="hub-account-feedback" role="status"></div>
+  <main class="hub profile-layout">
+    <section>
+      <p class="hub-crumb"><a href="/lobby">Sảnh chơi</a></p>
+      <div class="hub-heading"><h1>Hồ sơ kỳ thủ</h1></div>
+      <p id="profile-feedback" class="hub-feedback" role="status" hidden></p>
+      <div class="hub-panel">
+        <div class="profile-photo">
+          <div class="seat-avatar" id="profile-avatar"><span id="profile-initial" aria-hidden="true">棋</span><img id="profile-image" alt="Ảnh đại diện của bạn" hidden></div>
+          <div>
+            <input id="profile-file" class="profile-file" type="file" accept="image/jpeg,image/png,image/webp">
+            <label for="profile-file" class="avatar-label">Đổi ảnh đại diện</label>
+            <button id="profile-remove" type="button" hidden>Xóa ảnh</button>
+          </div>
+        </div>
+        <form id="profile-form" class="profile-form">
+          <label for="profile-name">Tên kỳ thủ</label>
+          <input id="profile-name" required maxlength="60" autocomplete="nickname">
+          <label for="profile-email">Email đăng nhập</label>
+          <input id="profile-email" type="email" readonly>
+          <label for="profile-bio">Giới thiệu kỳ thủ</label>
+          <textarea id="profile-bio" maxlength="280" rows="4"></textarea>
+          <label class="profile-check"><input id="profile-visible" type="checkbox"> Hiện hồ sơ mặc định tại bàn chơi</label>
+          <p>Bạn có thể thay đổi hiển thị riêng trong mỗi ván. Email luôn nằm trong hồ sơ cá nhân của bạn.</p>
+          <button type="submit" class="hub-primary">Lưu hồ sơ</button>
+        </form>
+      </div>
+    </section>
+    <aside class="hub-sidebar profile-sidebar">
+      <section class="hub-panel">
+        <h2>Thứ hạng của bạn</h2>
+        <label for="profile-game">Trò chơi</label>
+        <select id="profile-game"></select>
+        <dl class="profile-stats">
+          <div><dt>Hạng hiện tại</dt><dd id="profile-rank">…</dd></div>
+          <div><dt>Điểm Elo</dt><dd id="profile-rating">…</dd></div>
+          <div><dt>Ván đã chơi</dt><dd id="profile-played">…</dd></div>
+        </dl>
+        <a href="/lobby#leaderboard">Xem bảng xếp hạng</a>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

@@ -17,13 +17,13 @@ export function createRules(mode) {
   const NY = mode === 'ch' ? 8 : 10
   const ok = (x, y) => x >= 0 && x < NX && y >= 0 && y < NY
 
-  function initialBoard() {
+  function initialBoard(random = Math.random) {
     const bd=Array(90).fill(null);
     const P=(s,x,y,sy,t)=>bd[(s=='r'?y:NY-1-y)*9+x]=s+sy+t;
     const XQ=s=>{'rneagaenr'.split('').forEach((t,i)=>P(s,i,0,'x',t));P(s,1,2,'x','c');P(s,7,2,'x','c');[0,2,4,6,8].forEach(x=>P(s,x,3,'x','p'))};
     const CH=s=>'RNBQKBNR'.split('').forEach((t,i)=>{P(s,i,0,'c',t);P(s,i,1,'c','P')});
     if(mode=='song'||mode=='sb'){XQ('r');const sb=mode=='sb';'RNBQKBNR'.split('').forEach((t,i)=>{const x=i<4?i:i+1;if(!(sb&&t=='Q'))P('b',x,0,'c',t);if(!(sb&&(x==1||x==7)))P('b',x,1,'c','P')});if(sb)P('r',4,2,'x','r')}
-    else if(mode=='xq'||mode=='up'){XQ('r');XQ('b');if(mode=='up'){const ix=[];bd.forEach((p,i)=>{if(p&&p[2]!='g')ix.push(i)});const pl=ix.map(i=>bd[i][2]);for(let i=pl.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pl[i],pl[j]]=[pl[j],pl[i]]}ix.forEach((i,k)=>{bd[i]+=pl[k]})}}
+    else if(mode=='xq'||mode=='up'){XQ('r');XQ('b');if(mode=='up'){const ix=[];bd.forEach((p,i)=>{if(p&&p[2]!='g')ix.push(i)});const pl=ix.map(i=>bd[i][2]);for(let i=pl.length-1;i>0;i--){const j=random()*(i+1)|0;[pl[i],pl[j]]=[pl[j],pl[i]]}ix.forEach((i,k)=>{bd[i]+=pl[k]})}}
     else{CH('r');CH('b')}
     return bd
   }

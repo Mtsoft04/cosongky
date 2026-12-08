@@ -7,6 +7,7 @@ import { OAuth2Client } from 'google-auth-library'
 import nodemailer from 'nodemailer'
 import { env, origin, pool, port, smtpFrom, smtpOptions } from './auth/config.mjs'
 import { createRoomRouter } from './game/rooms.mjs'
+import { createProfileRouter } from './game/profile.mjs'
 
 const app = express()
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -78,7 +79,8 @@ async function currentUser(req) {
   const token = readCookie(req, sessionCookie)
   if (!token || !pool) return null
   const result = await pool.query(
-    `SELECT u.id, u.email, u.name, (u.google_subject IS NOT NULL) AS "googleLinked"
+    `SELECT u.id, u.email, u.name, (u.google_subject IS NOT NULL) AS "googleLinked",
+       (u.avatar_jpeg IS NOT NULL) AS has_avatar, u.avatar_version
      FROM songky_users u JOIN songky_sessions s ON s.user_id = u.id
      WHERE s.token_hash = $1 AND s.expires_at > now()`, [hash(token)]
   )
@@ -136,7 +138,6 @@ app.use((req, res, next) => {
   if (req.path.startsWith('/api/') || req.path.startsWith('/auth/')) res.set('Cache-Control', 'no-store')
   next()
 })
-app.use('/api', express.json({ limit: '4kb' }))
 app.use('/api', (req, res, next) => {
   if (req.method !== 'POST') return next()
   if (req.get('origin') !== origin.origin || !req.is('application/json')) {
@@ -144,6 +145,8 @@ app.use('/api', (req, res, next) => {
   }
   next()
 })
+app.use('/api/profile/avatar', express.json({ limit: '160kb' }))
+app.use('/api', express.json({ limit: '4kb' }))
 
 app.get('/', (_req, res) => res.sendFile('auth/login.html', { root }))
 app.get('/privacy', async (_req, res) => {
@@ -165,18 +168,24 @@ app.get('/lobby', requirePlayerPage, async (_req, res) => {
   const lobby = await readFile(new URL('./game/lobby.html', import.meta.url), 'utf8')
   res.type('html').send(lobby)
 })
+app.get('/profile', requirePlayerPage, async (_req, res) => {
+  const profile = await readFile(new URL('./game/profile.html', import.meta.url), 'utf8')
+  res.type('html').send(profile)
+})
 app.get('/assets/:file', (req, res) => {
   if (!['login.css', 'login.js', 'player.js'].includes(req.params.file)) return res.sendStatus(404)
   res.sendFile(req.params.file, { root: root + 'auth' })
 })
 app.get('/game/:file', (req, res) => {
-  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs', 'time-controls.mjs'].includes(req.params.file)) return res.sendStatus(404)
+  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs', 'time-controls.mjs', 'profile-ui.mjs'].includes(req.params.file)) return res.sendStatus(404)
   res.sendFile(req.params.file, { root: root + 'game' })
 })
 app.use('/api/game', createRoomRouter({ pool, currentUser }))
+app.use('/api/profile', createProfileRouter({ pool, currentUser }))
 app.get('/api/auth/status', async (req, res) => {
   const account = await currentUser(req)
-  const user = account && { email: account.email, name: account.name, googleLinked: account.googleLinked }
+  const user = account && { email: account.email, name: account.name, googleLinked: account.googleLinked,
+    avatar: account.has_avatar ? '/api/profile/avatar?v=' + account.avatar_version : null }
   res.json({ user, google: Boolean(google && pool), registration: Boolean(mailer && pool) })
 })
 app.post('/api/auth/register', limit(8, 15 * 60 * 1000), async (req, res) => {

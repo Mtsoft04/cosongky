@@ -12,6 +12,7 @@
     "db:init": "node scripts/check-db.mjs --init"
   },
   "dependencies": {
+    "docx": "^9.16.2",
     "express": "^5.3.0",
     "google-auth-library": "^10.9.1",
     "nodemailer": "^10.6.0",

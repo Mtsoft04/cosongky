@@ -35,6 +35,13 @@ export function scheduledSeat(slot, now) {
   }
 }
 
+export function showcasePosition(slot, now) {
+  const cycle = Math.floor(now / rotationMs)
+  const phase = (cycle + slot.index) % seatsPerGame
+  const started = (cycle - phase + 3) * rotationMs
+  return { started, ply: Math.floor(Math.max(0, now - started) / 7000) }
+}
+
 export function showcasePresence(now) {
   const offset = Math.floor(now / 180000) % roster.length
   return Array.from({ length: 9 }, (_, i) => {

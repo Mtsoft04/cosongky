@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Song Kỳ</title>
+<title>Tập luyện với máy | Song Kỳ</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Noto+Serif:wght@700&family=Noto+Serif+TC:wght@700&display=swap">
 <style>
 :root{--bg:#eef1ec;--tx:#14231f;--mut:#566761;--card:#fbfcfa;--ln:#cdd8cf;--red:#b3261e;--blue:#1d3a7a;--gold:#c8962b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -14,7 +14,6 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--tx);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--ln)}
 h1{font:700 28px "Noto Serif",serif;margin:0;letter-spacing:.02em}
-h1 small{font:400 13px "Be Vietnam Pro",sans-serif;color:var(--mut);margin-left:10px;letter-spacing:0}
 nav button,nav a,.btns button,#promo button{font:inherit;color:var(--tx);background:none;border:1px solid var(--ln);border-radius:8px;padding:6px 14px;cursor:pointer}
 nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 nav a{text-decoration:none}
@@ -25,7 +24,6 @@ nav button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btns button:hover,#promo button:hover{border-color:var(--gold)}
 .btns button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
-.opt{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;color:var(--mut)}
 select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:6px;padding:3px 6px}
 .wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:20px;max-width:1000px;margin:0 auto}
 .board-area{flex:1 1 440px;max-width:560px}
@@ -48,21 +46,20 @@ table{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px;background
 th,td{border:1px solid var(--ln);padding:6px 10px;text-align:left;vertical-align:top}
 td:first-child{white-space:nowrap;font-weight:600}
 .note{border-left:4px solid var(--gold);padding:4px 14px;background:var(--card)}
-#ask{border:1px solid var(--gold);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
 [hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="/game/lobby.css">
 <script src="/assets/player.js" defer></script>
 </head>
-<body>
-<header>
-<h1 id="practice-brand">Song Kỳ<small>cờ vua × cờ tướng</small></h1>
-<a class="hub-brand" href="/lobby" id="room-brand" hidden><span aria-hidden="true">棋</span> Song Kỳ</a>
-<nav aria-label="Trò chơi và tài khoản">
-<a href="/lobby" id="lobby-link" hidden>Sảnh chơi</a>
-<button id="t1" class="on">Chơi</button>
+<body class="room-shell">
+<header class="hub-header">
+<a class="hub-brand" href="/lobby"><span aria-hidden="true">棋</span> Song Kỳ</a>
+<nav class="hub-topnav board-page-nav" aria-label="Trò chơi và tài khoản">
+<a href="/lobby">Sảnh chơi</a>
+<button id="t1" class="on">Tập luyện</button>
 <button id="t2">Luật chơi</button>
 <a id="account-link" href="/">Đăng nhập</a>
+<a id="player-profile-link" href="/profile" hidden>Hồ sơ kỳ thủ</a>
 <span id="player-name" hidden></span>
 <a id="link-google" href="/auth/google?link=1" hidden>Liên kết Google</a>
 <button id="logout" hidden>Đăng xuất</button>
@@ -71,29 +68,44 @@ td:first-child{white-space:nowrap;font-weight:600}
 <div id="account-feedback" role="status"></div>
 
 <main id="play">
-<div class="wrap">
+<div class="wrap room-layout">
 <div class="board-area">
+<div id="practice-heading"><p class="hub-crumb"><a href="/lobby">Sảnh chơi</a> / Tập luyện</p><h1>Tập luyện với máy</h1></div>
 <div id="room-heading" hidden>
 <p class="hub-crumb"><a href="/lobby" id="room-back">Sảnh chơi</a></p>
-<div class="room-heading"><h1 id="room-title">Bàn chơi</h1><code id="room-code"></code><button id="room-copy" type="button">Sao chép mã</button></div>
+<div class="room-heading"><h1 id="room-title">Bàn chơi</h1><code id="room-code"></code><button id="room-copy" type="button">Sao chép mã</button><button id="room-join" class="hub-primary" type="button" hidden>Ngồi ghế Lam</button><button id="room-exit" type="button">Rời bàn</button></div>
+<p id="room-state" class="room-heading-status" aria-live="polite"></p>
 <p id="room-feedback" class="room-feedback" role="status" hidden></p>
 </div>
-<div id="board-frame" class="bw"><svg id="svg" viewBox="0 0 568 628" role="group" tabindex="0" aria-label="Bàn cờ Song Kỳ. Dùng phím mũi tên và Enter để chọn ô."></svg></div>
+<div id="board-frame" class="bw">
+  <div id="board-seat-top"></div>
+  <svg id="svg" viewBox="0 0 568 628" role="group" tabindex="0" aria-label="Bàn cờ Song Kỳ. Dùng phím mũi tên và Enter để chọn ô."></svg>
+  <div id="board-seat-bottom"></div>
 </div>
-<aside>
+<div id="seat-staging" hidden>
+  <article class="board-seat" id="seat-r" data-side="r">
+    <div class="seat-avatar"><span id="seat-r-initial" aria-hidden="true">Đ</span><img id="seat-r-image" alt="" hidden></div>
+    <div class="seat-copy"><span class="seat-side">Phe Đỏ</span><strong id="room-red"></strong><small id="seat-r-bio" hidden></small></div>
+    <time id="room-red-time" hidden></time>
+  </article>
+  <article class="board-seat" id="seat-b" data-side="b">
+    <div class="seat-avatar"><span id="seat-b-initial" aria-hidden="true">L</span><img id="seat-b-image" alt="" hidden></div>
+    <div class="seat-copy"><span class="seat-side">Phe Lam</span><strong id="room-blue"></strong><small id="seat-b-bio" hidden></small></div>
+    <time id="room-blue-time" hidden></time>
+  </article>
+</div>
+</div>
+<aside class="hub-sidebar">
 <section class="hub-panel" id="room-panel" hidden aria-labelledby="room-panel-title">
-<h2 id="room-panel-title">Người chơi</h2>
-<div class="room-seats">
-<div class="room-clock"><p id="room-red"></p><time id="room-red-time" hidden></time></div>
-<div class="room-clock"><p id="room-blue"></p><time id="room-blue-time" hidden></time></div>
-</div>
-<p id="room-state" aria-live="polite"></p>
+<h2 id="room-panel-title">Thông tin bàn</h2>
+<div id="room-occupants" hidden></div>
 <p id="room-match-meta" hidden></p>
-<a id="room-match-link" hidden>Hồ sơ ván</a>
+<a id="room-match-link" hidden>Tải hồ sơ Word</a>
+<button id="room-profile-toggle" type="button" hidden></button>
+<p id="rematch-status" role="status" hidden></p>
 <p id="room-draw-status" role="status" hidden></p>
 <p id="room-proposal-status" role="status" hidden></p>
 <div class="room-actions">
-<button id="room-join" class="hub-primary" type="button" hidden>Ngồi ghế Lam</button>
 <button id="room-opponent-toggle" type="button" hidden></button>
 <button id="room-rematch" class="hub-primary" type="button" hidden>Ván mới</button>
 <button id="room-resign" type="button" hidden>Xin thua</button>
@@ -105,18 +117,19 @@ td:first-child{white-space:nowrap;font-weight:600}
 <button id="room-proposal-accept" type="button" hidden>Đồng ý yêu cầu</button>
 <button id="room-proposal-decline" type="button" hidden>Từ chối yêu cầu</button>
 <button id="room-resume" type="button" hidden>Tiếp tục ván</button>
-<button id="room-leave" type="button" hidden>Rời ghế</button>
-<button id="room-close" type="button" hidden>Đóng bàn</button>
 </div>
 </section>
-<div class="btns" id="modes"><button data-m="song">Song Kỳ</button><button data-m="sb">Song Kỳ cân bằng</button><button data-m="xq">Cờ tướng</button><button data-m="up">Cờ úp</button><button data-m="ch">Cờ vua</button></div>
-<div class="opt" id="practice-options"><label>Đối thủ <select id="sOpp"><option value="0">Người</option><option value="1">Máy</option></select></label>
-<span id="aiopt" hidden><label>Cấp độ <select id="sLvl"><option value="0">Dễ</option><option value="1" selected>Thường</option><option value="2">Sơ trung</option><option value="3">Trung</option><option value="4">Đại tướng</option><option value="5">Đại cao thủ</option></select></label> <label>Bạn cầm <select id="sMe"><option value="r">Đỏ</option><option value="b">Lam</option></select></label></span></div>
+<section class="hub-panel practice-settings" id="practice-settings">
+<h2>Thiết lập tập luyện</h2>
+<label for="practice-mode">Loại cờ</label><select id="practice-mode"></select>
+<label for="sLvl">Cấp độ máy</label>
+<select id="sLvl"><option value="0">Dễ</option><option value="1" selected>Thường</option><option value="2">Sơ trung</option><option value="3">Trung</option><option value="4">Đại tướng</option><option value="5">Đại cao thủ</option></select>
+<label for="sMe">Bạn cầm</label><select id="sMe"><option value="r">Đỏ</option><option value="b">Lam</option></select>
+</section>
 <div id="turn"></div>
 <div id="msg"></div>
-<div id="ask" hidden><div id="aq"></div><div class="btns"><button class="y">Đồng ý</button><button class="n">Hủy</button></div></div>
 <div id="promo" hidden></div>
-<div class="btns" id="practice-actions"><button id="bu">Đi lại</button><button id="bn">Ván mới</button><button id="bd">Hòa</button><button id="br">Xin thua</button></div>
+<div class="btns" id="practice-actions"><button id="bu">Đi lại</button><button id="bn">Ván mới</button><button id="br">Xin thua</button></div>
 <div class="leg" id="leg"></div>
 <ol id="hist" aria-label="Lịch sử nước đi"></ol>
 <section class="hub-panel" id="room-invitation-section" hidden>
@@ -130,6 +143,23 @@ td:first-child{white-space:nowrap;font-weight:600}
 </div>
 </main>
 
+<dialog class="board-dialog" id="finish-dialog" aria-labelledby="finish-title">
+  <h2 id="finish-title">Ván đấu đã kết thúc</h2>
+  <p id="finish-result"></p>
+  <div class="room-actions">
+    <button type="button" class="hub-primary" id="finish-new">Chơi ván mới</button>
+    <button type="button" id="finish-review">Xem lại bàn cờ</button>
+    <button type="button" id="finish-leave">Rời bàn</button>
+  </div>
+</dialog>
+<dialog class="board-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Xác nhận thao tác</h2>
+  <p id="confirm-text"></p>
+  <form method="dialog" class="room-actions">
+    <button type="submit" value="yes" class="hub-primary">Đồng ý</button>
+    <button type="submit" value="no">Hủy</button>
+  </form>
+</dialog>
 <main id="rules" hidden>
 <h1 style="font-size:24px">Hướng dẫn luật chơi</h1>
 <p>Song Kỳ là trò chơi hai người. Đỏ chơi cờ tướng, Lam chơi cờ vua, hai hệ quân giao chiến trên cùng một bàn. Mỗi quân giữ nguyên cách đi riêng của nó và ăn được bất kỳ quân nào của đối phương.</p>
@@ -188,7 +218,7 @@ td:first-child{white-space:nowrap;font-weight:600}
 <li><b>Cờ úp:</b> hai bên chơi cờ tướng, chỉ tướng để ngửa. 30 quân còn lại, lấy từ cả bộ đỏ và bộ xanh, được xáo trộn ngẫu nhiên rồi úp xuống các vị trí xuất phát (ký hiệu 暗). Quân úp đi theo luật của vị trí nó đang đứng, ví dụ úp ở vị trí mã thì đi như mã. Sau nước đi đầu tiên, quân được lật ra thành quân thật, thuộc về người vừa đi, và từ đó đi theo luật của chính nó. Quân lật ra mà không hợp chỗ, như sĩ hay tượng đứng ngoài cung hoặc bên kia sông, vẫn giữ luật gốc nên có thể khó di chuyển. Các luật còn lại như cờ tướng thuần túy.</li>
 <li><b>Cờ vua thuần túy:</b> cả hai bên chơi cờ vua trên bàn 8×8 ô, xếp quân chuẩn, Đỏ đi trước. Bản này chưa có nhập thành và bắt tốt qua đường.</li>
 </ul>
-<p>Ở cả bốn chế độ, bạn có thể chọn <b>Đối thủ</b> là Người (hai người chơi chung một thiết bị) hoặc Máy. Khi chơi với máy, chọn cấp độ Dễ, Thường, Sơ trung, Trung, Đại tướng hoặc Đại cao thủ, và chọn bên bạn cầm. Cấp càng cao, máy tính càng sâu và nghĩ càng lâu: Đại tướng và Đại cao thủ có thể mất vài giây mỗi nước. Nút “Đi lại” lùi cả nước của máy lẫn nước của bạn.</p>
+<p>Bạn có thể đấu với kỳ thủ khác trong sảnh hoặc mở trang Tập luyện để đấu với máy. Trong trang Tập luyện, chọn cấp độ và phe bạn cầm. Máy ở cấp cao có thể mất vài giây mỗi nước. Nút “Đi lại” lùi cả nước của máy lẫn nước của bạn.</p>
 
 <h2>Cách dùng bản số</h2>
 <ul>
@@ -205,10 +235,12 @@ import { api, notice, poll, wirePresence } from '/game/client.mjs';
 const S=60,M=44,COL={r:'#b3261e',b:'#1d3a7a'};
 const G=p=>p[1]=='c'?'♚♛♜♝♞♟'['KQRBNP'.indexOf(p[2])]+'\uFE0E':(p[0]=='r'?'帥仕相俥傌炮兵':'將士象車馬砲卒')['gaerncp'.indexOf(p[2])];
 const byId = id => document.getElementById(id);
+const seatCards = { r: byId('seat-r'), b: byId('seat-b') };
 const roomCode = location.pathname.startsWith('/room/') ? location.pathname.split('/').pop().toUpperCase() : '';
 let boardRules=createRules('song'),NX=boardRules.NX,NY=boardRules.NY;
-let room, roomBusy=false, keyboardSquare=null, clockSnapshot, clockReceived=0;
-let bd,turn,last,end,st,hist,sel,legal,pend,mode='song',vs=0,me='r',thinking=false,aiId=0;
+let room, roomBusy=false, keyboardSquare=null, clockSnapshot, clockReceived=0, shownResult, leavingRoom=false;
+let practicePlayer={name:'Bạn'};
+let bd,turn,last,end,st,hist,sel,legal,pend,mode='song',vs=roomCode?0:1,me='r',thinking=false,aiId=0;
 const LEG={sb:'Song Kỳ cân bằng: Lam bỏ hậu và hai tốt ở B, H; Đỏ thêm một xe ở E3. Đỏ đi trước.',song:'Đỏ chơi cờ tướng (quân tròn), Lam chơi cờ vua (quân vuông). Đỏ ở dưới và đi trước.',xq:'Cờ tướng thuần túy: hai bên đều chơi cờ tướng. Đỏ ở dưới và đi trước.',up:'Cờ úp: chỉ tướng để ngửa, các quân khác úp ngẫu nhiên và lật khi đi lần đầu. Đỏ đi trước.',ch:'Cờ vua thuần túy: bàn 8×8, chưa có nhập thành và bắt tốt qua đường. Đỏ ở dưới và đi trước.'};
 
 function setGameMode(next) {
@@ -218,8 +250,11 @@ function setGameMode(next) {
 }
 function init(next = mode) {
   setGameMode(next);
+  shownResult = null;
+  byId('practice-mode').value = mode;
   bd = boardRules.initialBoard();
   turn='r';last=null;end=null;st=[];hist=[];sel=null;legal=[];pend=null;keyboardSquare=null;aiId++;thinking=false;
+  updateSeats();
   render();maybeAI();
 }
 const lf = from => boardRules.legal(bd, from);
@@ -263,13 +298,18 @@ function fin(f,t,pr){
 
 function render(){
   const ch=mode=='ch',px=x=>M+x*S+(ch?S/2:0),py=y=>M+(NY-1-y)*S+(ch?S/2:0),ln='#2b4a3f';
+  const flipped = perspective() === 'b';
+  const boardX = x => flipped ? NX-1-x : x;
+  const boardY = y => flipped ? NY-1-y : y;
+  const cxFor = index => px(boardX(X(index)));
+  const cyFor = index => py(boardY(Y(index)));
   let h='<rect width="568" height="'+(ch?568:628)+'" rx="12" fill="#c5d3b8"/>';
   svg.setAttribute('viewBox','0 0 568 '+(ch?568:628));
   if(ch){
     for(let x=0;x<8;x++)for(let y=0;y<8;y++)h+='<rect x="'+(px(x)-S/2)+'" y="'+(py(y)-S/2)+'" width="'+S+'" height="'+S+'" fill="'+((x+y)%2?'#e4ecd8':'#8fae98')+'"/>';
     h+='<g fill="'+ln+'" font-size="13" text-anchor="middle" dominant-baseline="central">';
-    for(let x=0;x<8;x++)h+='<text x="'+px(x)+'" y="'+(py(0)+S/2+16)+'">'+'ABCDEFGH'[x]+'</text>';
-    for(let y=0;y<8;y++)h+='<text x="'+(px(0)-S/2-16)+'" y="'+py(y)+'">'+(y+1)+'</text>';
+    for(let x=0;x<8;x++)h+='<text x="'+px(x)+'" y="'+(py(0)+S/2+16)+'">'+'ABCDEFGH'[boardX(x)]+'</text>';
+    for(let y=0;y<8;y++)h+='<text x="'+(px(0)-S/2-16)+'" y="'+py(y)+'">'+(boardY(y)+1)+'</text>';
     h+='</g>';
   }else{
   h+='<rect x="'+px(0)+'" y="'+py(5)+'" width="'+8*S+'" height="'+S+'" fill="#a9c1b4" opacity=".55"/>';
@@ -281,14 +321,14 @@ function render(){
   }
   (mode=='xq'||mode=='up'?[[0,2],[7,9]]:[[0,2]]).forEach(([a,c])=>{h+='<line x1="'+px(3)+'" y1="'+py(a)+'" x2="'+px(5)+'" y2="'+py(c)+'"/><line x1="'+px(5)+'" y1="'+py(a)+'" x2="'+px(3)+'" y2="'+py(c)+'"/>'});
   h+='</g><g fill="'+ln+'" font-size="13" text-anchor="middle" dominant-baseline="central">';
-  for(let x=0;x<9;x++)h+='<text x="'+px(x)+'" y="'+(py(0)+34)+'">'+'ABCDEFGHI'[x]+'</text>';
-  for(let y=0;y<10;y++)h+='<text x="'+(px(0)-32)+'" y="'+py(y)+'">'+(y+1)+'</text>';
+  for(let x=0;x<9;x++)h+='<text x="'+px(x)+'" y="'+(py(0)+34)+'">'+'ABCDEFGHI'[boardX(x)]+'</text>';
+  for(let y=0;y<10;y++)h+='<text x="'+(px(0)-32)+'" y="'+py(y)+'">'+(boardY(y)+1)+'</text>';
   h+='<text x="'+(px(4))+'" y="'+(py(5)+S/2)+'" font-size="20" font-family="Noto Serif TC,serif" letter-spacing="10">SÔNG</text></g>';}
-  if(last)last.forEach(i=>{h+='<rect x="'+(px(X(i))-27)+'" y="'+(py(Y(i))-27)+'" width="54" height="54" rx="8" fill="none" stroke="#c8962b" stroke-width="2.5" stroke-dasharray="5 4"/>'});
+  if(last)last.forEach(i=>{h+='<rect x="'+(cxFor(i)-27)+'" y="'+(cyFor(i)-27)+'" width="54" height="54" rx="8" fill="none" stroke="#c8962b" stroke-width="2.5" stroke-dasharray="5 4"/>'});
   const th=end?0:boardRules.threat(bd,turn);
   for(let i=0;i<90;i++){
     const p=bd[i];if(!p)continue;
-    const cx=px(X(i)),cy=py(Y(i)),c=COL[p[0]];
+    const cx=cxFor(i),cy=cyFor(i),c=COL[p[0]];
     h+='<g transform="translate('+cx+' '+cy+')" fill="'+c+'" text-anchor="middle" dominant-baseline="central" style="pointer-events:none">';
     if(p.length>3)h+='<circle r="26" fill="#6f7f77" stroke="'+c+'" stroke-width="3"/><text font-size="24" font-weight="700" font-family="Noto Serif TC,serif" fill="#eef3ee">暗</text>';
     else if(p[1]=='x')h+='<circle r="26" fill="#f6f1e1" stroke="'+c+'" stroke-width="3"/><circle r="21" fill="none" stroke="'+c+'" stroke-width="1"/><text font-size="28" font-weight="700" font-family="Noto Serif TC,serif">'+G(p)+'</text>';
@@ -296,17 +336,16 @@ function render(){
     if((th&1&&p==turn+'cK')||(th&2&&p==turn+'xg'))h+='<circle r="32" fill="none" stroke="#e11d1d" stroke-width="3.5"/>';
     h+='</g>';
   }
-  if(keyboardSquare!=null)h+='<rect x="'+(px(X(keyboardSquare))-26)+'" y="'+(py(Y(keyboardSquare))-26)+'" width="52" height="52" rx="7" fill="none" stroke="#234a3c" stroke-width="2.5"/>';
-  if(sel!=null)h+='<circle cx="'+px(X(sel))+'" cy="'+py(Y(sel))+'" r="31" fill="none" stroke="#c8962b" stroke-width="4"/>';
-  legal.forEach(i=>{const cx=px(X(i)),cy=py(Y(i));h+=bd[i]?'<circle cx="'+cx+'" cy="'+cy+'" r="31" fill="none" stroke="#d63a2e" stroke-width="4"/>':'<circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#0f766e" opacity=".85"/>'});
-  for(let i=0;i<90;i++)if(X(i)<NX&&Y(i)<NY)h+='<circle data-i="'+i+'" cx="'+px(X(i))+'" cy="'+py(Y(i))+'" r="28" fill="transparent" style="cursor:pointer"/>';
+  if(keyboardSquare!=null)h+='<rect x="'+(cxFor(keyboardSquare)-26)+'" y="'+(cyFor(keyboardSquare)-26)+'" width="52" height="52" rx="7" fill="none" stroke="#234a3c" stroke-width="2.5"/>';
+  if(sel!=null)h+='<circle cx="'+cxFor(sel)+'" cy="'+cyFor(sel)+'" r="31" fill="none" stroke="#c8962b" stroke-width="4"/>';
+  legal.forEach(i=>{const cx=cxFor(i),cy=cyFor(i);h+=bd[i]?'<circle cx="'+cx+'" cy="'+cy+'" r="31" fill="none" stroke="#d63a2e" stroke-width="4"/>':'<circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#0f766e" opacity=".85"/>'});
+  for(let i=0;i<90;i++)if(X(i)<NX&&Y(i)<NY)h+='<circle data-i="'+i+'" cx="'+cxFor(i)+'" cy="'+cyFor(i)+'" r="28" fill="transparent" style="cursor:pointer"/>';
   svg.innerHTML=h;
   const focusedPiece=keyboardSquare==null?null:bd[keyboardSquare];
   svg.setAttribute('aria-label', 'Bàn cờ '+games[mode].name+'. Dùng phím mũi tên và Enter để chọn ô.'
     +(keyboardSquare==null?'':' Ô '+C(keyboardSquare)+'. '+(focusedPiece?NM[focusedPiece[0]]+' '+(focusedPiece.length>3?'quân úp':G(focusedPiece)):'Ô trống')));
 
-  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m==mode));
-  document.getElementById('leg').textContent=LEG[mode];document.getElementById('aiopt').hidden=!vs;
+  document.getElementById('leg').textContent=LEG[mode];
   const t=document.getElementById('turn');
   t.innerHTML=end?'Kết thúc ván':'<i class="dot" style="background:'+COL[turn]+'"></i>Lượt '+NM[turn];
   const m=document.getElementById('msg');
@@ -326,32 +365,115 @@ function render(){
   const hl=document.getElementById('hist');
   hl.innerHTML=hist.map((x,i)=>'<li class="'+(i%2?'b':'r')+'">'+x+'</li>').join('');
   hl.scrollTop=hl.scrollHeight;
+  showResult();
 }
 
 const svg=document.getElementById('svg');
-function ask(q,yes,no){const a=document.getElementById('ask');document.getElementById('aq').textContent=q;a.hidden=false;a.querySelector('.y').onclick=()=>{a.hidden=true;yes()};a.querySelector('.n').onclick=()=>{a.hidden=true;if(no)no()}}
-document.getElementById('modes').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m||(m==mode&&!hist.length))return;const go2=()=>init(m);if(hist.length&&!end)ask('Đổi chế độ sẽ bắt đầu ván mới. Tiếp tục?',go2);else go2()});
+function ask(message, yes, no) {
+  const dialog = byId('confirm-dialog');
+  byId('confirm-text').textContent = message;
+  dialog.returnValue = '';
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'yes') yes();
+    else no?.();
+  }, { once:true });
+  dialog.showModal();
+}
+for (const [id, game] of Object.entries(games)) byId('practice-mode').add(new Option(game.name, id));
+byId('practice-mode').addEventListener('change', event => {
+  const next = event.target.value;
+  if (hist.length && !end) ask('Đổi loại cờ sẽ bắt đầu ván mới. Tiếp tục?', () => init(next), () => { event.target.value = mode; });
+  else init(next);
+});
 svg.addEventListener('click',e=>{const i=e.target.dataset.i;if(i!==undefined)click(+i)});
 document.getElementById('promo').addEventListener('click',e=>{const k=e.target.closest('button');if(k&&pend)fin(pend[0],pend[1],k.dataset.k)});
 document.getElementById('bu').onclick=()=>{if(thinking)return;aiId++;do{if(!st.length)break;const s=st.pop();bd=s.b;turn=s.t;last=s.l;end=s.e;hist.pop()}while(vs&&turn!=me&&st.length);sel=null;legal=[];pend=null;render();maybeAI()};
-document.getElementById('sOpp').onchange=document.getElementById('sMe').onchange=()=>{const a=+document.getElementById('sOpp').value,b=document.getElementById('sMe').value;const ap=()=>{vs=a;me=b;init()};if(hist.length&&!end)ask('Đổi thiết lập sẽ bắt đầu ván mới. Tiếp tục?',ap,()=>{document.getElementById('sOpp').value=vs;document.getElementById('sMe').value=me});else ap()};
+byId('sMe').onchange = () => {
+  const next = byId('sMe').value;
+  const change = () => { me = next; init(); };
+  if (hist.length && !end) ask('Đổi phe sẽ bắt đầu ván mới. Tiếp tục?', change, () => { byId('sMe').value = me; });
+  else change();
+};
 document.getElementById('bn').onclick=()=>{if(hist.length&&!end)ask('Bắt đầu ván mới?',()=>init());else init()};
-document.getElementById('bd').onclick=()=>{if(!end)ask('Hai bên đồng ý hòa?',()=>{end='Hòa: hai bên đồng ý.';sel=null;legal=[];pend=null;aiId++;thinking=false;render()})};
-document.getElementById('br').onclick=()=>{if(!end)ask('Bên '+NM[turn]+' xin thua?',()=>{end=NM[turn=='r'?'b':'r']+' thắng: đối phương xin thua.';sel=null;legal=[];pend=null;aiId++;thinking=false;render()})};
+byId('br').onclick=()=>{if(!end)ask('Bạn muốn xin thua ván này?',()=>{end=NM[me==='r'?'b':'r']+' thắng: đối phương xin thua.';sel=null;legal=[];pend=null;aiId++;thinking=false;render()})};
 const tab=n=>{document.getElementById('play').hidden=n!=1;document.getElementById('rules').hidden=n!=2;document.getElementById('t1').classList.toggle('on',n==1);document.getElementById('t2').classList.toggle('on',n==2)};
 document.getElementById('t1').onclick=()=>tab(1);
 document.getElementById('t2').onclick=()=>tab(2);
+function perspective() { return roomCode ? room?.side || 'r' : me; }
+
+function updateSeats() {
+  const bottom = perspective();
+  const top = bottom === 'r' ? 'b' : 'r';
+  if (byId('board-seat-top').firstChild !== seatCards[top]) byId('board-seat-top').replaceChildren(seatCards[top]);
+  if (byId('board-seat-bottom').firstChild !== seatCards[bottom]) byId('board-seat-bottom').replaceChildren(seatCards[bottom]);
+  for (const side of ['r','b']) {
+    const own = roomCode ? room?.side === side : side === me;
+    const profile = roomCode ? room?.players?.[side] : own ? practicePlayer : {name:'Máy'};
+    const name = profile?.name || 'Ghế trống';
+    byId(side==='r'?'room-red':'room-blue').textContent = name+(own&&name!=='Bạn'?' (bạn)':'');
+    const image = byId('seat-'+side+'-image');
+    const initial = byId('seat-'+side+'-initial');
+    initial.textContent = Array.from(name.trim())[0]?.toLocaleUpperCase('vi') || NM[side][0];
+    initial.hidden = Boolean(profile?.avatar);
+    image.hidden = !profile?.avatar;
+    if (profile?.avatar && image.getAttribute('src')!==profile.avatar) image.src = profile.avatar;
+    if (!profile?.avatar) image.removeAttribute('src');
+    const bio = byId('seat-'+side+'-bio');
+    bio.textContent = profile?.bio || '';
+    bio.hidden = !profile?.bio;
+  }
+}
+
+function showResult() {
+  const dialog = byId('finish-dialog');
+  if (!end) {
+    if (dialog.open) dialog.close();
+    if (!roomCode) shownResult = null;
+    return;
+  }
+  if (leavingRoom || room?.closed) return;
+  const resultKey = roomCode ? room?.game?.match?.match_id || room?.code : 'practice';
+  const next = byId('finish-new');
+  next.hidden = Boolean(roomCode && (!room?.side || room.closed));
+  next.textContent = roomCode && room?.side==='b' ? 'Mời đấu lại' : room?.rematchRequested ? 'Đồng ý đấu lại' : 'Chơi ván mới';
+  if (shownResult === resultKey || byId('confirm-dialog').open) return;
+  shownResult = resultKey;
+  byId('finish-result').textContent = end;
+  byId('finish-leave').textContent = roomCode ? 'Rời bàn' : 'Về sảnh';
+  dialog.showModal();
+}
+
+function requestNewGame() {
+  if (byId('finish-dialog').open) byId('finish-dialog').close();
+  if (!roomCode) init();
+  else if (room?.side) void roomAction(room.isHost ? 'rematch' : 'rematch-request');
+}
+
+function leaveTable() {
+  if (byId('finish-dialog').open) byId('finish-dialog').close();
+  if (!roomCode || !room?.side || room.closed) return location.assign(room?.mode ? '/lobby?game='+room.mode : '/lobby');
+  const action = room.isHost ? 'close' : 'leave';
+  if (room.status === 'playing') ask('Nếu đã đi nước đầu, rời bàn sẽ khiến bạn xử thua.', () => roomAction(action));
+  else void roomAction(action);
+}
+byId('finish-new').onclick = requestNewGame;
+byId('finish-review').onclick = () => byId('finish-dialog').close();
+byId('finish-leave').onclick = leaveTable;
+
 function updateRoom(next) {
   if (next.redirect) return location.replace(next.redirect);
   if (next.seat_status) return showSeat(next);
-  if (room && next.revision < room.revision) return;
+  const same = room?.code === next.code && !room.seat_status;
+  if (same && next.revision < room.revision) return;
   const nextServerTime = next.game.match?.server_now ?? 0;
-  if (!clockSnapshot || next.revision > (room?.revision ?? -1) || nextServerTime >= clockSnapshot.server_now) {
+  if (!same || !clockSnapshot || next.revision > (room?.revision ?? -1) || nextServerTime >= clockSnapshot.server_now) {
     clockSnapshot = next.game.match;
     clockReceived = performance.now();
   }
-  if (room && next.revision === room.revision) return;
+  const unchanged = same && next.revision === room.revision;
   room = next;
+  updateSeats();
+  if (unchanged) return;
   byId('board-frame').hidden = false;
   if (mode !== next.mode) setGameMode(next.mode);
   const { board, turn: nextTurn, moves, end: outcome } = next.game;
@@ -368,19 +490,22 @@ function updateRoom(next) {
   byId('room-code').textContent = next.displayCode || next.code;
   byId('room-back').href = '/lobby?game='+mode;
   byId('room-back').textContent = 'Danh sách bàn';
-  byId('room-red').textContent = 'Đỏ · '+next.host+(next.side==='r'?' (bạn)':'');
-  byId('room-blue').textContent = 'Lam · '+(next.opponent==='cpu'?'Máy':next.guest || 'Ghế trống')
-    +(next.side==='b'?' (bạn)':'');
+  byId('room-occupants').hidden = true;
   byId('room-state').textContent = next.closed?'Bàn đã đóng':next.status==='waiting'?'Chờ người chơi'
-    :next.status==='finished'?'Ván đã kết thúc':next.side?'Đang chơi':'Đang xem bàn';
+    :next.status==='finished'?'Ván đã kết thúc':next.side?'Đang chơi':next.spectatorMessage || 'Đang xem bàn';
   byId('room-join').hidden = next.closed || next.side || next.status!=='waiting';
   byId('room-join').textContent = 'Ngồi ghế Lam';
   byId('room-opponent-toggle').hidden = next.closed || !next.isHost || !next.canChangeOpponent || Boolean(next.guest || moves.length || end);
   byId('room-opponent-toggle').textContent = next.opponent==='human'?'Chơi với máy':'Chơi với người';
-  byId('room-rematch').hidden = next.closed || !next.isHost || !end;
+  byId('room-rematch').hidden = next.closed || !next.side || !end;
+  byId('room-rematch').textContent = next.isHost ? (next.rematchRequested ? 'Đồng ý đấu lại' : 'Chơi ván mới') : 'Mời đấu lại';
+  byId('room-rematch').disabled = !next.isHost && next.rematchRequested;
+  notice(byId('rematch-status'), next.rematchRequested && next.side
+    ? (next.isHost ? 'Kỳ thủ Lam muốn đấu lại.' : 'Đã gửi lời mời đấu lại.') : '');
+  const privacy = byId('room-profile-toggle');
+  privacy.hidden = next.closed || !next.side;
+  if (next.side) privacy.textContent = next.players?.[next.side]?.visible === false ? 'Hiện hồ sơ trong ván' : 'Ẩn hồ sơ trong ván';
   byId('room-resign').hidden = next.closed || !next.side || next.status!=='playing';
-  byId('room-leave').hidden = next.closed || next.side!=='b';
-  byId('room-close').hidden = next.closed || !next.isHost;
   byId('room-online-section').hidden = next.closed || !next.isHost || next.status!=='waiting';
   const match = next.game.match;
   const offer = match?.draw_offer;
@@ -407,10 +532,11 @@ function updateRoom(next) {
     const matchModes = { casual:'Đấu thường', ranked:'Xếp hạng Elo', ai:'Đấu máy' };
     metadata.textContent = matchModes[match.game_mode]+' · '+match.time_control.label;
     const archive = byId('room-match-link');
-    archive.href = '/api/game/matches/'+match.match_id;
+    archive.href = '/api/game/matches/'+match.match_id+'?format=docx';
     archive.hidden = !next.side || !(match.start_time || match.outcome || moves.length);
     if (match.game_mode==='ranked') byId('room-opponent-toggle').hidden = true;
   }
+  byId('room-match-link').hidden = !match || byId('room-match-link').hidden;
   updateClocks();
   document.title = 'Bàn '+(next.displayCode || next.code)+' | '+games[mode].name;
   render();
@@ -421,13 +547,19 @@ function showSeat(next) {
   room = next;
   clockSnapshot = null;
   bd = null;
+  if (byId('finish-dialog').open) byId('finish-dialog').close();
   const open = next.seat_status === 'open';
   byId('room-title').textContent = games[next.mode].name;
   byId('room-code').textContent = next.code;
   byId('room-back').href = '/lobby?game='+next.mode;
   byId('room-back').textContent = 'Danh sách bàn';
-  byId('room-red').textContent = 'Đỏ · '+(open?'Ghế trống':next.host);
-  byId('room-blue').textContent = 'Lam · '+(open?next.host:next.guest);
+  const occupants = byId('room-occupants');
+  occupants.textContent = open ? next.host : next.host+' · '+next.guest;
+  occupants.hidden = false;
+  byId('room-match-meta').hidden = true;
+  byId('room-match-link').hidden = true;
+  byId('room-profile-toggle').hidden = true;
+  byId('room-online-section').hidden = true;
   byId('room-state').textContent = open ? 'Có ghế trống. Bạn có thể vào và bắt đầu ván.'
     : 'Bàn đã có người chơi. Vui lòng đợi ván đấu kết thúc hoặc khi có ghế trống.';
   byId('board-frame').hidden = true;
@@ -466,28 +598,30 @@ const roomFeedback = byId('room-feedback');
 async function roomAction(action, params = {}) {
   if (roomBusy) return;
   roomBusy = true;
+  leavingRoom = action === 'close' || action === 'leave';
+  let departed = false;
   notice(roomFeedback);
   if (bd) render();
   try {
     const code = room?.seat_status ? room.code : roomCode;
     updateRoom(await api('/rooms/'+code+'/'+action, params));
-    if (action === 'close') location.assign('/lobby?game='+mode);
+    if (leavingRoom) {
+      departed = true;
+      location.assign('/lobby?game='+mode);
+    }
   } catch (error) {
     notice(roomFeedback, error.message, true);
   } finally {
     roomBusy = false;
-    if (bd) render();
+    leavingRoom = false;
+    if (bd && !departed) render();
   }
 }
 
 function setupRoom() {
-  document.body.classList.add('room-shell');
-  document.querySelector('header').classList.add('hub-header');
-  document.querySelector('header nav').classList.add('hub-topnav');
-  document.querySelector('.wrap').classList.add('room-layout');
-  document.querySelector('.wrap aside').classList.add('hub-sidebar');
-  for (const id of ['modes','practice-options','practice-actions','practice-brand','account-link']) byId(id).hidden = true;
-  for (const id of ['room-heading','room-panel','room-brand','lobby-link']) byId(id).hidden = false;
+  byId('t1').textContent = 'Bàn chơi';
+  for (const id of ['practice-heading','practice-settings','practice-actions','account-link']) byId(id).hidden = true;
+  for (const id of ['room-heading','room-panel']) byId(id).hidden = false;
   byId('room-code').textContent = roomCode;
   byId('room-copy').onclick = async () => {
     const code = room?.displayCode || room?.code || roomCode;
@@ -502,7 +636,11 @@ function setupRoom() {
   byId('room-opponent-toggle').onclick = () => roomAction('opponent', {
     opponent: room.opponent === 'human' ? 'cpu' : 'human'
   });
-  byId('room-rematch').onclick = () => roomAction('rematch');
+  byId('room-rematch').onclick = requestNewGame;
+  byId('room-exit').onclick = leaveTable;
+  byId('room-profile-toggle').onclick = () => {
+    if (room?.side) void roomAction('profile', { visible:room.players?.[room.side]?.visible===false });
+  };
   byId('room-resign').onclick = () => ask('Bạn muốn xin thua ván này?', () => roomAction('resign'));
   byId('room-draw-offer').onclick = () => roomAction('draw-offer');
   byId('room-draw-accept').onclick = () => roomAction('draw-answer', { accept:true });
@@ -512,8 +650,6 @@ function setupRoom() {
   byId('room-proposal-accept').onclick = () => roomAction('proposal-answer', { accept:true });
   byId('room-proposal-decline').onclick = () => roomAction('proposal-answer', { accept:false });
   byId('room-resume').onclick = () => roomAction('resume');
-  byId('room-leave').onclick = () => ask('Bạn muốn rời ghế Lam? Nếu ván đã đi nước đầu, bạn sẽ xử thua.', () => roomAction('leave'));
-  byId('room-close').onclick = () => ask('Bạn muốn đóng bàn này?', () => roomAction('close'));
   setInterval(updateClocks, 200);
   let latestLatency, focusLost=0, connections=[];
   const isPlayer = () => room?.side && room.status==='playing' && !room.closed && !room.game.match?.paused;
@@ -555,16 +691,24 @@ svg.addEventListener('keydown', event => {
   keyboardSquare ??= 0;
   if (event.key === 'Enter' || event.key === ' ') return click(keyboardSquare);
   const delta = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowDown:[0,-1], ArrowUp:[0,1] }[event.key];
-  const x = Math.min(NX-1, Math.max(0, X(keyboardSquare)+delta[0]));
-  const y = Math.min(NY-1, Math.max(0, Y(keyboardSquare)+delta[1]));
+  const direction = perspective()==='b' ? -1 : 1;
+  const x = Math.min(NX-1, Math.max(0, X(keyboardSquare)+direction*delta[0]));
+  const y = Math.min(NY-1, Math.max(0, Y(keyboardSquare)+direction*delta[1]));
   keyboardSquare = y*9+x;
   render();
 });
 svg.addEventListener('blur', () => {
   if (keyboardSquare !== null) { keyboardSquare = null; if (bd) render(); }
 });
-if(roomCode) setupRoom();
-else init();
+if (roomCode) setupRoom();
+else {
+  init();
+  fetch('/api/auth/status').then(response=>response.json()).then(({user})=>{
+    if (!user) return;
+    practicePlayer = { name:user.name, avatar:user.avatar };
+    updateSeats();
+  }).catch(()=>{});
+}
 </script>
 </body>
 </html>

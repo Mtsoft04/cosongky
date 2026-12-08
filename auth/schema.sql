@@ -95,3 +95,9 @@ CREATE TABLE IF NOT EXISTS songky_ratings (
 ALTER TABLE songky_rooms ADD COLUMN IF NOT EXISTS showcase_code text;
 CREATE UNIQUE INDEX IF NOT EXISTS songky_rooms_showcase_open_idx
   ON songky_rooms (showcase_code) WHERE showcase_code IS NOT NULL AND closed_at IS NULL;
+
+ALTER TABLE songky_users
+  ADD COLUMN IF NOT EXISTS profile_bio text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS profile_visible boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS avatar_jpeg bytea,
+  ADD COLUMN IF NOT EXISTS avatar_version integer NOT NULL DEFAULT 0;

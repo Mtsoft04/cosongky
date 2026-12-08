@@ -215,7 +215,7 @@ function findChessOpening(moves) {
   return known || [null, null]
 }
 
-export function applyMatchMove(game, rules, mode, from, to, promotion, now) {
+export function applyMatchMove(game, rules, mode, from, to, promotion, now, analyze = true) {
   const piece = game.board[from]
   const promotes = rules.needsPromotion(piece, to)
   if (piece?.[0] !== game.turn || !rules.legal(game.board, from).includes(to)
@@ -225,7 +225,7 @@ export function applyMatchMove(game, rules, mode, from, to, promotion, now) {
   const side = game.turn
   const capture = Boolean(game.board[to])
   const notationBefore = notation(game.board, from, to, promotion, mode, rules)
-  const analysis = mode === 'ch' ? assessChessMove(game.board, side, from, to, promotion, rules) : null
+  const analysis = mode === 'ch' && analyze ? assessChessMove(game.board, side, from, to, promotion, rules) : null
   const think = match.turn_started_at === null ? null : Math.max(0, now - match.turn_started_at)
   if (match.game_mode === 'casual') {
     game.undo = { board: game.board.slice(), clock: match.clock && structuredClone(match.clock), halfmoves: game.halfmoves }
@@ -359,6 +359,8 @@ export async function saveMatch(db, room) {
     board: game.board,
     ply: game.moves.length,
     move_list: game.moves,
+    profile_visibility: { r: game.profile_visibility?.r ?? room.host_visible ?? true,
+      b: game.profile_visibility?.b ?? room.guest_visible ?? true },
     request_counts,
     pgn_available: mode === 'ch' && game.moves.every(move => move.notation_format === 'SAN'),
     opening_name, eco_code, accuracy_percentage,
