@@ -97,7 +97,7 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify(data)
     })
     if (response.status === 204) {
-      location.assign('/play')
+      location.assign('/lobby')
       return
     }
     const { message } = await response.json()
@@ -144,6 +144,6 @@ if (typeof googleMessage === 'string') {
   history.replaceState(null, '', location.pathname)
 } else if (!confirmToken) {
   fetch('/api/auth/status').then(response => response.json()).then(({ user }) => {
-    if (user && !busy && mode === 'login') location.replace('/play')
+    if (user && !busy && mode === 'login') location.replace('/lobby')
   }).catch(() => {})
 }

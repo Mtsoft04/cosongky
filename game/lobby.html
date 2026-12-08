@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sảnh chơi | Song Kỳ</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Noto+Serif:wght@600;700&amp;family=Noto+Serif+TC:wght@700&amp;display=swap">
+  <link rel="stylesheet" href="/game/lobby.css">
+  <script src="/assets/player.js" defer></script>
+  <script src="/game/lobby.mjs" type="module"></script>
+</head>
+<body class="lobby-shell">
+  <header class="hub-header">
+    <a class="hub-brand" href="/lobby"><span aria-hidden="true">棋</span> Song Kỳ</a>
+    <nav class="hub-topnav" aria-label="Tài khoản và lối chơi">
+      <a href="/play">Tập luyện</a>
+      <a id="account-link" href="/" hidden>Đăng nhập</a>
+      <span id="player-name" hidden></span>
+      <a id="link-google" href="/auth/google?link=1" hidden>Liên kết Google</a>
+      <button id="logout" type="button" hidden>Đăng xuất</button>
+    </nav>
+  </header>
+  <div id="account-feedback" class="hub-account-feedback" role="status"></div>
+  <main class="hub">
+    <div class="hub-main">
+      <p class="hub-crumb"><a href="/lobby">Sảnh chơi</a><span id="breadcrumb-game" hidden></span></p>
+      <div class="hub-heading">
+        <div>
+          <h1 id="lobby-title">Chọn trò chơi</h1>
+          <p id="lobby-detail">Chọn một loại cờ để xem các bàn đang mở.</p>
+        </div>
+        <form id="code-form" class="code-form">
+          <label for="code-input">Vào bàn theo mã</label>
+          <div>
+            <input id="code-input" name="code" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="Mã 8 ký tự" required>
+            <button type="submit">Vào bàn</button>
+          </div>
+        </form>
+      </div>
+      <p id="lobby-feedback" class="hub-feedback" role="status" hidden></p>
+      <section class="hub-panel lobby-invitations" id="invitation-section" hidden aria-labelledby="invitation-title">
+        <h2 id="invitation-title">Lời mời vào bàn</h2>
+        <div id="invitation-list"></div>
+      </section>
+      <div id="game-list" class="game-list"></div>
+      <section id="room-list" class="board-list" hidden aria-labelledby="room-list-title">
+        <div class="board-list-heading">
+          <h2 id="room-list-title">Danh sách bàn</h2>
+          <form id="create-room" class="room-create">
+            <label for="room-opponent">Đối thủ</label>
+            <select id="room-opponent" name="opponent">
+              <option value="human">Người chơi</option>
+              <option value="cpu">Máy</option>
+            </select>
+            <button class="hub-primary" type="submit">Tạo bàn</button>
+          </form>
+        </div>
+        <div id="room-rows" aria-live="polite">Đang tải danh sách bàn…</div>
+      </section>
+    </div>
+    <aside class="hub-sidebar">
+      <section class="hub-panel" aria-labelledby="online-title">
+        <h2 id="online-title"><span class="presence-mark" aria-hidden="true"></span> Đang online <span id="online-count"></span></h2>
+        <div id="online-list">Đang tải…</div>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

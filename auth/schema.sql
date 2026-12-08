@@ -34,3 +34,38 @@ CREATE TABLE IF NOT EXISTS songky_oauth_requests (
 );
 
 ALTER TABLE songky_oauth_requests ADD COLUMN IF NOT EXISTS session_hash text;
+
+CREATE TABLE IF NOT EXISTS songky_rooms (
+  code text PRIMARY KEY CHECK (code ~ '^[A-F0-9]{8}$'),
+  mode text NOT NULL CHECK (mode IN ('song', 'sb', 'xq', 'up', 'ch')),
+  host_id bigint NOT NULL REFERENCES songky_users(id) ON DELETE CASCADE,
+  guest_id bigint REFERENCES songky_users(id) ON DELETE SET NULL,
+  opponent text NOT NULL CHECK (opponent IN ('human', 'cpu')),
+  game jsonb NOT NULL,
+  revision integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz,
+  CHECK (host_id IS DISTINCT FROM guest_id),
+  CHECK (opponent = 'human' OR guest_id IS NULL)
+);
+
+CREATE INDEX IF NOT EXISTS songky_rooms_browse_idx
+  ON songky_rooms (mode, updated_at DESC) WHERE closed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS songky_presence (
+  user_id bigint PRIMARY KEY REFERENCES songky_users(id) ON DELETE CASCADE,
+  seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS songky_presence_seen_idx ON songky_presence (seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS songky_room_invites (
+  room_code text NOT NULL REFERENCES songky_rooms(code) ON DELETE CASCADE,
+  recipient_id bigint NOT NULL REFERENCES songky_users(id) ON DELETE CASCADE,
+  sender_id bigint NOT NULL REFERENCES songky_users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (room_code, recipient_id)
+);
+
+CREATE INDEX IF NOT EXISTS songky_room_invites_recipient_idx
+  ON songky_room_invites (recipient_id, created_at DESC);

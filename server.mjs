@@ -6,6 +6,7 @@ import express from 'express'
 import { OAuth2Client } from 'google-auth-library'
 import nodemailer from 'nodemailer'
 import { env, origin, pool, port, smtpFrom, smtpOptions } from './auth/config.mjs'
+import { createRoomRouter } from './game/rooms.mjs'
 
 const app = express()
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -129,7 +130,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY'
   })
-  if (req.path !== '/play' && req.path !== '/index.html') {
+  if (req.path !== '/play' && req.path !== '/index.html' && !req.path.startsWith('/room/')) {
     res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
   }
   if (req.path.startsWith('/api/') || req.path.startsWith('/auth/')) res.set('Cache-Control', 'no-store')
@@ -149,14 +150,30 @@ app.get('/privacy', async (_req, res) => {
   const policy = await readFile(new URL('./auth/privacy.html', import.meta.url), 'utf8')
   res.type('html').send(policy)
 })
-app.get(['/play', '/index.html'], async (_req, res) => {
+async function showBoard(_req, res) {
   const game = await readFile(new URL('./index.html', import.meta.url), 'utf8')
   res.type('html').send(game)
+}
+async function requirePlayerPage(req, res, next) {
+  if (!await currentUser(req)) return res.redirect('/')
+  res.set('Cache-Control', 'no-store')
+  next()
+}
+app.get(['/play', '/index.html'], showBoard)
+app.get('/room/:code', requirePlayerPage, showBoard)
+app.get('/lobby', requirePlayerPage, async (_req, res) => {
+  const lobby = await readFile(new URL('./game/lobby.html', import.meta.url), 'utf8')
+  res.type('html').send(lobby)
 })
 app.get('/assets/:file', (req, res) => {
   if (!['login.css', 'login.js', 'player.js'].includes(req.params.file)) return res.sendStatus(404)
   res.sendFile(req.params.file, { root: root + 'auth' })
 })
+app.get('/game/:file', (req, res) => {
+  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs'].includes(req.params.file)) return res.sendStatus(404)
+  res.sendFile(req.params.file, { root: root + 'game' })
+})
+app.use('/api/game', createRoomRouter({ pool, currentUser }))
 app.get('/api/auth/status', async (req, res) => {
   const account = await currentUser(req)
   const user = account && { email: account.email, name: account.name, googleLinked: account.googleLinked }
@@ -280,7 +297,7 @@ app.get('/auth/google/callback', async (req, res) => {
   )
   if (!result.rowCount) return res.redirect('/?google=failed')
   const { nonce, verifier, session_hash: initiatingSession } = result.rows[0]
-  const failUrl = initiatingSession ? '/play?google=link-failed' : '/?google=failed'
+  const failUrl = initiatingSession ? '/lobby?google=link-failed' : '/?google=failed'
   if (typeof code !== 'string') return res.redirect(failUrl)
 
   try {
@@ -303,7 +320,7 @@ app.get('/auth/google/callback', async (req, res) => {
            AND (u.google_subject IS NULL OR u.google_subject = $2)
          RETURNING u.id`, [initiatingSession, profile.sub, email]
       )
-      return res.redirect(linked.rowCount ? '/play?google=linked' : failUrl)
+      return res.redirect(linked.rowCount ? '/lobby?google=linked' : failUrl)
     }
 
     let user = (await pool.query('SELECT id FROM songky_users WHERE google_subject = $1', [profile.sub])).rows[0]
@@ -318,7 +335,7 @@ app.get('/auth/google/callback', async (req, res) => {
     }
 
     await startSession(req, res, user.id)
-    res.redirect('/play')
+    res.redirect('/lobby')
   } catch (error) {
     console.error('Google OAuth không hoàn tất', error.code || 'OAUTH_FAILED')
     res.redirect(failUrl)

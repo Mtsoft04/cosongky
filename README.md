@@ -1,6 +1,6 @@
 # Song Kỳ
 
-Trang tài khoản nằm ở `/`. Bàn cờ và luật chơi nằm ở `/play`. Người chơi có thể vào bàn cờ với tư cách khách.
+Trang tài khoản nằm ở `/`. Sau khi đăng nhập, người chơi vào sảnh tại `/lobby`. Bàn tập luyện và luật chơi nằm ở `/play` và có thể mở với tư cách khách.
 
 ## Chạy trên máy local
 
@@ -43,3 +43,11 @@ Thêm cấu hình SMTP vào cùng môi trường Production để bật đăng k
 - **Đăng ký bằng email.** Nhập tên, email và mật khẩu từ 12 ký tự. Email xác nhận ghi địa chỉ tài khoản và chứa liên kết dùng một lần, có hiệu lực 30 phút. Khi mở liên kết, nhập lại mật khẩu đã đặt rồi đăng nhập. Mật khẩu được lưu dưới dạng băm và được nhập trên trang Song Kỳ.
 - **Đăng nhập Google.** Có thể tạo tài khoản bằng Gmail hoặc Google Workspace. Google xác thực địa chỉ email trong luồng này.
 - **Dùng Google với tài khoản đã đăng ký.** Đăng nhập bằng mật khẩu, chọn **Liên kết Google** trên trang chơi và chọn tài khoản Google có cùng email. Lần sau có thể dùng nút Google trên trang đăng nhập.
+
+## Chơi trong sảnh
+
+1. Chọn trò chơi rồi chọn bàn trong danh sách hoặc bấm **Tạo bàn**. Người tạo bàn ngồi ghế Đỏ.
+2. Ở bàn đấu người, người thứ hai mở bàn và chọn **Ngồi ghế Lam**. Chủ bàn có thể sao chép mã hoặc mời một người trong danh sách **Đang online**. Người nhận mở lời mời từ sảnh hoặc bàn đang xem.
+3. Để đấu máy, chọn **Máy** khi tạo bàn hoặc bấm **Chơi với máy** trước khi có người ngồi ghế Lam và ván bắt đầu.
+
+Neon lưu ghế, thế cờ, lịch sử nước đi và lời mời. Trình duyệt cập nhật trạng thái định kỳ để ứng dụng có thể chạy trên Vercel. Làm mới hoặc mở lại bàn bằng mã để tiếp tục ván. Chạy `npm run db:init` để tạo bảng bàn chơi và danh sách online khi cập nhật từ phiên bản cũ.
