@@ -174,3 +174,17 @@ input::placeholder { color: #627268; font-size: 13px; }
   .piece { margin-left: 22%; }
   .account { padding: 24px 20px 28px; }
 }
+
+.privacy-link { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.privacy-link a:hover, .privacy-link a:focus-visible { text-decoration: underline; }
+.privacy {
+  width: min(calc(100% - 32px), 760px);
+  margin: 0 auto 36px;
+  padding: clamp(22px, 5vw, 46px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+}
+.privacy h1 { margin-top: 0; }
+.privacy h2 { margin: 25px 0 6px; font: 700 21px/1.3 var(--serif); }
+.privacy p { margin: 0 0 12px; }

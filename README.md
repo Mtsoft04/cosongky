@@ -26,12 +26,17 @@ Dùng [.env.example](.env.example) làm mẫu và điền giá trị vào `.env`
 | `PORT` | Cổng Node.js lắng nghe, mặc định `3000`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Thông tin OAuth client loại **Web application** trong Google Cloud. |
 | `SMTP_URL` | URL SMTP của nhà cung cấp email giao dịch. Mã hóa phần tên người dùng và mật khẩu theo URL nếu chúng chứa ký tự đặc biệt. Ví dụ `smtps://user:password@smtp.example.com:465` hoặc `smtp://user:password@smtp.example.com:587` với STARTTLS. |
-| `MAIL_FROM` | Địa chỉ gửi đã được xác minh với nhà cung cấp SMTP, ví dụ `Song Kỳ <no-reply@example.com>`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Cấu hình thay cho `SMTP_URL`. Dùng cổng 465 cho TLS trực tiếp hoặc 587 cho STARTTLS. |
+| `MAIL_FROM` | Địa chỉ gửi đã được nhà cung cấp SMTP cho phép. Nếu để trống, ứng dụng dùng `SMTP_USER` khi giá trị đó là một địa chỉ email. |
 | `TRUST_PROXY` | Dùng `1` khi có đúng một reverse proxy tin cậy trước Node.js. Proxy phải thay thế header chuyển tiếp từ client. |
 
 Trong cấu hình Google, thêm redirect URI `http://localhost:3000/auth/google/callback` khi thử local. Khi triển khai, thêm `https://cosongky.mtsoft.id.vn/auth/google/callback` nếu đó là tên miền dùng để chạy ứng dụng. Nếu màn hình đồng ý của Google đang ở chế độ thử nghiệm, thêm tài khoản cần thử vào danh sách test users. [Hướng dẫn Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect?hl=vi)
 
 Chạy ứng dụng bằng Node.js trên máy chủ hỗ trợ Node hoặc dịch vụ tương đương. Nếu tên miền hiện phục vụ trang tĩnh, cấu hình tên miền trỏ tới dịch vụ Node để các URL `/api/auth/*` và `/auth/google/*` hoạt động. Chạy `npm run db:init` trước khi đưa phiên bản mới vào sử dụng.
+
+Trên Vercel, đặt `APP_ORIGIN=https://cosongky.mtsoft.id.vn`, `DATABASE_URL`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` trong **Settings → Environment Variables → Production**. Thêm callback của tên miền vào Google Cloud và redeploy sau khi cập nhật biến. Chạy `npm run db:init` với cùng cơ sở dữ liệu mà Production sử dụng để tạo các bảng tài khoản.
+
+Thêm cấu hình SMTP vào cùng môi trường Production để bật đăng ký bằng email. Trong Google Auth Platform, dùng trang chủ của ứng dụng và URL `https://cosongky.mtsoft.id.vn/privacy` cho thông tin Branding.
 
 ## Sử dụng tài khoản
 

@@ -15,6 +15,25 @@ const legacyUrl = envFile.match(/^\s*URL_DATABASE:\s*(postgres(?:ql)?:\/\/[^\s]+
 const databaseUrl = env.DATABASE_URL || env.URL_DATABASE || legacyUrl
 const port = Number(env.PORT || 3000)
 const origin = new URL(env.APP_ORIGIN || `http://localhost:${port}`)
+const smtpPort = Number(env.SMTP_PORT || 587)
+const smtpFrom = env.MAIL_FROM || (env.SMTP_USER?.includes('@') ? env.SMTP_USER : '')
+let smtpOptions = null
+
+if (smtpFrom && env.SMTP_URL) {
+  smtpOptions = { url: env.SMTP_URL }
+} else if (smtpFrom && env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS &&
+  Number.isInteger(smtpPort) && smtpPort > 0 && smtpPort <= 65535) {
+  smtpOptions = {
+    host: env.SMTP_HOST,
+    port: smtpPort,
+    secure: smtpPort === 465,
+    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS }
+  }
+}
+
+if (smtpOptions) {
+  Object.assign(smtpOptions, { requireTLS: true, connectionTimeout: 10000, socketTimeout: 15000 })
+}
 
 if (!['http:', 'https:'].includes(origin.protocol) || origin.href !== origin.origin + '/') {
   throw new Error('APP_ORIGIN phải là địa chỉ gốc HTTP(S) của ứng dụng.')
@@ -41,4 +60,4 @@ if (databaseUrl) {
   pool.on('error', error => console.error('Kết nối cơ sở dữ liệu bị gián đoạn', error.code))
 }
 
-export { env, origin, pool, port }
+export { env, origin, pool, port, smtpFrom, smtpOptions }

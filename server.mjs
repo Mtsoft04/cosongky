@@ -1,10 +1,11 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { OAuth2Client } from 'google-auth-library'
 import nodemailer from 'nodemailer'
-import { env, origin, pool, port } from './auth/config.mjs'
+import { env, origin, pool, port, smtpFrom, smtpOptions } from './auth/config.mjs'
 
 const app = express()
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -12,9 +13,7 @@ const callbackUrl = new URL('/auth/google/callback', origin).href
 const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
   ? new OAuth2Client(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, callbackUrl)
   : null
-const mailer = env.SMTP_URL && env.MAIL_FROM
-  ? nodemailer.createTransport({ url: env.SMTP_URL, requireTLS: true, connectionTimeout: 10000, socketTimeout: 15000 })
-  : null
+const mailer = smtpOptions ? nodemailer.createTransport(smtpOptions) : null
 const deriveKey = promisify(scrypt)
 const mint = () => randomBytes(32).toString('base64url')
 const hash = (value, encoding = 'hex') => createHash('sha256').update(value).digest(encoding)
@@ -146,7 +145,14 @@ app.use('/api', (req, res, next) => {
 })
 
 app.get('/', (_req, res) => res.sendFile('auth/login.html', { root }))
-app.get(['/play', '/index.html'], (_req, res) => res.sendFile('index.html', { root }))
+app.get('/privacy', async (_req, res) => {
+  const policy = await readFile(new URL('./auth/privacy.html', import.meta.url), 'utf8')
+  res.type('html').send(policy)
+})
+app.get(['/play', '/index.html'], async (_req, res) => {
+  const game = await readFile(new URL('./index.html', import.meta.url), 'utf8')
+  res.type('html').send(game)
+})
 app.get('/assets/:file', (req, res) => {
   if (!['login.css', 'login.js', 'player.js'].includes(req.params.file)) return res.sendStatus(404)
   res.sendFile(req.params.file, { root: root + 'auth' })
@@ -154,7 +160,7 @@ app.get('/assets/:file', (req, res) => {
 app.get('/api/auth/status', async (req, res) => {
   const account = await currentUser(req)
   const user = account && { email: account.email, name: account.name, googleLinked: account.googleLinked }
-  res.json({ user, google: Boolean(google && pool) })
+  res.json({ user, google: Boolean(google && pool), registration: Boolean(mailer && pool) })
 })
 app.post('/api/auth/register', limit(8, 15 * 60 * 1000), async (req, res) => {
   if (!pool || !mailer) return reply(res, 503, 'Đăng ký qua email chưa được cấu hình.')
@@ -171,7 +177,7 @@ app.post('/api/auth/register', limit(8, 15 * 60 * 1000), async (req, res) => {
     link.hash = 'xac-nhan=' + token
     try {
       const delivery = await mailer.sendMail({
-        from: env.MAIL_FROM,
+        from: smtpFrom,
         to: email,
         subject: 'Xác nhận tài khoản Song Kỳ',
         text: [
