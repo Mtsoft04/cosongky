@@ -84,14 +84,27 @@ td:first-child{white-space:nowrap;font-weight:600}
 <section class="hub-panel" id="room-panel" hidden aria-labelledby="room-panel-title">
 <h2 id="room-panel-title">Người chơi</h2>
 <div class="room-seats">
-<p id="room-red"></p><p id="room-blue"></p>
+<div class="room-clock"><p id="room-red"></p><time id="room-red-time" hidden></time></div>
+<div class="room-clock"><p id="room-blue"></p><time id="room-blue-time" hidden></time></div>
 </div>
 <p id="room-state"></p>
+<p id="room-match-meta" hidden></p>
+<a id="room-match-link" hidden>Hồ sơ ván</a>
+<p id="room-draw-status" role="status" hidden></p>
+<p id="room-proposal-status" role="status" hidden></p>
 <div class="room-actions">
 <button id="room-join" class="hub-primary" type="button" hidden>Ngồi ghế Lam</button>
 <button id="room-opponent-toggle" type="button" hidden></button>
 <button id="room-rematch" class="hub-primary" type="button" hidden>Ván mới</button>
 <button id="room-resign" type="button" hidden>Xin thua</button>
+<button id="room-draw-offer" type="button" hidden>Đề nghị hòa</button>
+<button id="room-draw-accept" type="button" hidden>Đồng ý hòa</button>
+<button id="room-draw-decline" type="button" hidden>Từ chối hòa</button>
+<button id="room-takeback" type="button" hidden>Xin đi lại</button>
+<button id="room-pause" type="button" hidden>Xin tạm dừng</button>
+<button id="room-proposal-accept" type="button" hidden>Đồng ý yêu cầu</button>
+<button id="room-proposal-decline" type="button" hidden>Từ chối yêu cầu</button>
+<button id="room-resume" type="button" hidden>Tiếp tục ván</button>
 <button id="room-leave" type="button" hidden>Rời ghế</button>
 <button id="room-close" type="button" hidden>Đóng bàn</button>
 </div>
@@ -194,7 +207,7 @@ const G=p=>p[1]=='c'?'♚♛♜♝♞♟'['KQRBNP'.indexOf(p[2])]+'\uFE0E':(p[0]
 const byId = id => document.getElementById(id);
 const roomCode = location.pathname.startsWith('/room/') ? location.pathname.split('/').pop().toUpperCase() : '';
 let boardRules=createRules('song'),NX=boardRules.NX,NY=boardRules.NY;
-let room, roomBusy=false, keyboardSquare=null;
+let room, roomBusy=false, keyboardSquare=null, clockSnapshot, clockReceived=0;
 let bd,turn,last,end,st,hist,sel,legal,pend,mode='song',vs=0,me='r',thinking=false,aiId=0;
 const LEG={sb:'Song Kỳ cân bằng: Lam bỏ hậu và hai tốt ở B, H; Đỏ thêm một xe ở E3. Đỏ đi trước.',song:'Đỏ chơi cờ tướng (quân tròn), Lam chơi cờ vua (quân vuông). Đỏ ở dưới và đi trước.',xq:'Cờ tướng thuần túy: hai bên đều chơi cờ tướng. Đỏ ở dưới và đi trước.',up:'Cờ úp: chỉ tướng để ngửa, các quân khác úp ngẫu nhiên và lật khi đi lần đầu. Đỏ đi trước.',ch:'Cờ vua thuần túy: bàn 8×8, chưa có nhập thành và bắt tốt qua đường. Đỏ ở dưới và đi trước.'};
 
@@ -224,7 +237,7 @@ function maybeAI(){
 }
 function click(i){
   if(!bd||end||pend||thinking||(vs&&turn!=me))return;
-  if(roomCode && (!room || roomBusy || room.closed || room.status !== 'playing' || room.side !== turn)) return;
+  if(roomCode && (!room || roomBusy || room.closed || room.game.match?.paused || room.status !== 'playing' || room.side !== turn)) return;
   if(sel!=null&&legal.includes(i))return go(sel,i);
   const p=bd[i];
   if(p&&p[0]==turn&&i!=sel){sel=i;legal=lf(i)}else{sel=null;legal=[]}
@@ -301,6 +314,7 @@ function render(){
   else if(room && room.closed){m.textContent='Bàn đã đóng.';m.className=''}
   else if(room && room.status==='waiting'){m.textContent='Chờ người chơi ngồi ghế Lam hoặc chuyển sang đấu máy.';m.className=''}
   else if(room && !room.side){m.textContent='Bạn đang xem bàn.';m.className=''}
+  else if(room?.game.match?.paused){m.textContent='Ván đang tạm dừng.';m.className=''}
   else if(room && room.side!==turn){m.textContent='Đang chờ đối thủ đi.';m.className=''}
   else if(roomBusy && room?.opponent==='cpu'){m.textContent='Máy đang suy nghĩ…';m.className=''}
   else if(thinking){m.textContent='Máy đang suy nghĩ…';m.className=''}
@@ -328,7 +342,13 @@ const tab=n=>{document.getElementById('play').hidden=n!=1;document.getElementByI
 document.getElementById('t1').onclick=()=>tab(1);
 document.getElementById('t2').onclick=()=>tab(2);
 function updateRoom(next) {
-  if (room && next.revision <= room.revision) return;
+  if (room && next.revision < room.revision) return;
+  const nextServerTime = next.game.match?.server_now ?? 0;
+  if (!clockSnapshot || next.revision > (room?.revision ?? -1) || nextServerTime >= clockSnapshot.server_now) {
+    clockSnapshot = next.game.match;
+    clockReceived = performance.now();
+  }
+  if (room && next.revision === room.revision) return;
   room = next;
   if (mode !== next.mode) setGameMode(next.mode);
   const { board, turn: nextTurn, moves, end: outcome } = next.game;
@@ -337,8 +357,9 @@ function updateRoom(next) {
   end = outcome;
   const move = moves.at(-1);
   last = move ? [move.from, move.to] : null;
-  hist = moves.map(item => G(item.piece)+C(item.from)+(item.capture?'×':'–')+C(item.to)
-    +(item.promotion?'='+G(item.piece[0]+'c'+item.promotion):''));
+  hist = moves.map(item => (item.notation || G(item.piece)+C(item.from)+(item.capture?'×':'–')+C(item.to)
+    +(item.promotion?'='+G(item.piece[0]+'c'+item.promotion):''))
+    +(item.move_think_time == null ? '' : ' · '+(item.move_think_time/1000).toFixed(1)+' s'));
   sel = null; legal = []; pend = null;
   byId('room-title').textContent = games[mode].name;
   byId('room-back').href = '/lobby?game='+mode;
@@ -356,8 +377,63 @@ function updateRoom(next) {
   byId('room-leave').hidden = next.closed || next.side!=='b';
   byId('room-close').hidden = next.closed || !next.isHost;
   byId('room-online-section').hidden = next.closed || !next.isHost || next.status!=='waiting';
+  const match = next.game.match;
+  const offer = match?.draw_offer;
+  const activeOnlinePlayer = !next.closed && next.side && next.status==='playing' && next.opponent==='human';
+  byId('room-draw-offer').hidden = !activeOnlinePlayer || Boolean(offer);
+  byId('room-draw-accept').hidden = !activeOnlinePlayer || !offer || offer.side===next.side;
+  byId('room-draw-decline').hidden = byId('room-draw-accept').hidden;
+  notice(byId('room-draw-status'), activeOnlinePlayer && offer
+    ? (offer.side===next.side?'Đã đề nghị hòa.':'Đối thủ đề nghị hòa.') : '');
+  const proposal = match?.proposal;
+  const casual = activeOnlinePlayer && match?.game_mode==='casual';
+  const proposalText = proposal?.type==='pause'?'tạm dừng':'đi lại nước vừa đi';
+  byId('room-takeback').hidden = !casual || Boolean(proposal) || match.paused
+    || !match.can_takeback || moves.at(-1)?.piece[0]!==next.side;
+  byId('room-pause').hidden = !casual || Boolean(proposal) || match.paused || !match.clock;
+  byId('room-proposal-accept').hidden = !casual || !proposal || proposal.side===next.side;
+  byId('room-proposal-decline').hidden = byId('room-proposal-accept').hidden;
+  byId('room-resume').hidden = !casual || !match.paused;
+  notice(byId('room-proposal-status'), casual && proposal
+    ? (proposal.side===next.side ? 'Bạn đã yêu cầu ' : 'Đối thủ yêu cầu ')+proposalText+'.' : '');
+  const metadata = byId('room-match-meta');
+  metadata.hidden = !match;
+  if (match) {
+    const matchModes = { casual:'Đấu thường', ranked:'Xếp hạng Elo', ai:'Đấu máy' };
+    metadata.textContent = matchModes[match.game_mode]+' · '+match.time_control.label;
+    const archive = byId('room-match-link');
+    archive.href = '/api/game/matches/'+match.match_id;
+    archive.hidden = !next.side || !(match.start_time || match.outcome || moves.length);
+    if (match.game_mode==='ranked') byId('room-opponent-toggle').hidden = true;
+  }
+  updateClocks();
   document.title = 'Bàn '+next.code+' | '+games[mode].name;
   render();
+}
+
+function updateClocks() {
+  const clock = clockSnapshot?.clock;
+  for (const [side, id] of [['r','room-red-time'],['b','room-blue-time']]) {
+    const node = byId(id);
+    const value = clock?.[side];
+    node.hidden = !value;
+    if (!value) continue;
+    const running = room?.status==='playing' && !room.closed && !room.game.end && !clockSnapshot.paused && room.game.turn===side;
+    const elapsed = running ? Math.max(0, performance.now()-clockReceived-clockSnapshot.delay_remaining) : 0;
+    const main = Math.max(0, value.main_ms-elapsed);
+    let periods = value.periods, left = main;
+    if (!main && periods) {
+      const period = clockSnapshot.time_control.period_ms;
+      const overtime = Math.max(0, elapsed-value.main_ms);
+      const remaining = Math.max(0, value.period_ms+(periods-1)*period-overtime);
+      periods = Math.ceil(remaining/period);
+      left = periods ? remaining-(periods-1)*period : 0;
+    }
+    const seconds = Math.ceil(left/1000);
+    node.textContent = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+(!main && periods?' · '+periods+' kỳ':'');
+    node.dataset.active = String(Boolean(running));
+    node.dataset.low = String(seconds<=10);
+  }
 }
 
 const roomFeedback = byId('room-feedback');
@@ -400,16 +476,41 @@ function setupRoom() {
   });
   byId('room-rematch').onclick = () => roomAction('rematch');
   byId('room-resign').onclick = () => ask('Bạn muốn xin thua ván này?', () => roomAction('resign'));
+  byId('room-draw-offer').onclick = () => roomAction('draw-offer');
+  byId('room-draw-accept').onclick = () => roomAction('draw-answer', { accept:true });
+  byId('room-draw-decline').onclick = () => roomAction('draw-answer', { accept:false });
+  byId('room-takeback').onclick = () => roomAction('proposal', { type:'takeback' });
+  byId('room-pause').onclick = () => roomAction('proposal', { type:'pause' });
+  byId('room-proposal-accept').onclick = () => roomAction('proposal-answer', { accept:true });
+  byId('room-proposal-decline').onclick = () => roomAction('proposal-answer', { accept:false });
+  byId('room-resume').onclick = () => roomAction('resume');
   byId('room-leave').onclick = () => ask('Bạn muốn rời ghế Lam? Nếu ván đã đi nước đầu, bạn sẽ xử thua.', () => roomAction('leave'));
   byId('room-close').onclick = () => ask('Bạn muốn đóng bàn này?', () => roomAction('close'));
+  setInterval(updateClocks, 200);
+  let latestLatency, focusLost=0, connections=[];
+  const isPlayer = () => room?.side && room.status==='playing' && !room.closed && !room.game.match?.paused;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && isPlayer()) focusLost++; });
+  window.addEventListener('offline', () => { if (isPlayer()) connections.push('offline'); });
+  window.addEventListener('online', () => { if (isPlayer()) connections.push('online'); });
   poll(async () => {
     if (roomBusy) return;
     try {
+      const sent = performance.now();
       updateRoom(await api('/rooms/'+roomCode));
+      latestLatency = performance.now()-sent;
     } catch (error) {
       notice(roomFeedback, error.message, true);
     }
   }, 2400);
+  poll(async () => {
+    if (!isPlayer() || roomBusy || !navigator.onLine) return;
+    const sample = { latency:latestLatency, focusLost, connections:connections.slice(0,10) };
+    try {
+      await api('/rooms/'+roomCode+'/telemetry', sample);
+      focusLost = Math.max(0, focusLost-sample.focusLost);
+      connections.splice(0, sample.connections.length);
+    } catch { /* A later sample can retry while the player is connected. */ }
+  }, 18000);
   wirePresence({
     invitations: byId('room-invitations'), invitationSection: byId('room-invitation-section'),
     online: byId('room-online'), count: byId('room-online-count'), feedback: roomFeedback,

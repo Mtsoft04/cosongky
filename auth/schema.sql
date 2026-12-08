@@ -69,3 +69,24 @@ CREATE TABLE IF NOT EXISTS songky_room_invites (
 
 CREATE INDEX IF NOT EXISTS songky_room_invites_recipient_idx
   ON songky_room_invites (recipient_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS songky_matches (
+  id uuid PRIMARY KEY,
+  room_code text NOT NULL,
+  red_id bigint REFERENCES songky_users(id) ON DELETE SET NULL,
+  blue_id bigint REFERENCES songky_users(id) ON DELETE SET NULL,
+  started_at timestamptz,
+  ended_at timestamptz,
+  data jsonb NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS songky_matches_red_idx ON songky_matches (red_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS songky_matches_blue_idx ON songky_matches (blue_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS songky_ratings (
+  user_id bigint REFERENCES songky_users(id) ON DELETE CASCADE,
+  game_type text NOT NULL,
+  variant text NOT NULL,
+  rating integer NOT NULL DEFAULT 1200,
+  PRIMARY KEY (user_id, game_type, variant)
+);

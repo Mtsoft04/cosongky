@@ -51,3 +51,15 @@ Thêm cấu hình SMTP vào cùng môi trường Production để bật đăng k
 3. Để đấu máy, chọn **Máy** khi tạo bàn hoặc bấm **Chơi với máy** trước khi có người ngồi ghế Lam và ván bắt đầu.
 
 Neon lưu ghế, thế cờ, lịch sử nước đi và lời mời. Trình duyệt cập nhật trạng thái định kỳ để ứng dụng có thể chạy trên Vercel. Làm mới hoặc mở lại bàn bằng mã để tiếp tục ván. Chạy `npm run db:init` để tạo bảng bàn chơi và danh sách online khi cập nhật từ phiên bản cũ.
+
+## Hồ sơ ván và đồng hồ
+
+Mỗi ván trong bàn online có mã ván riêng. Đấu lại tạo hồ sơ mới và giữ hồ sơ cũ. Mở **Ván đấu của bạn** trong sảnh để xem hồ sơ JSON hoặc tải PGN cho ván cờ vua có đủ SAN. Chỉ người tham gia mới truy cập được hồ sơ.
+
+- **Phân loại.** Hồ sơ ghi loại cờ, biến thể luật, đối thủ, chế độ thường/xếp hạng/máy, phe, người chơi, phiên bản luật và cấp máy. Xếp hạng Elo áp dụng cho bàn hai người có đồng hồ, khởi điểm 1200. Cấu hình thời gian ghi tốc độ như Blitz hoặc Bullet.
+- **Đồng hồ.** Có các cấu hình không giới hạn, Fischer, trễ giờ và byo-yomi. Máy chủ tính thời điểm bắt đầu, kết thúc, hết giờ, thời gian suy nghĩ và thời gian còn lại. Hồ sơ dùng thời gian UTC và số mili giây. Kết quả hết giờ được ghi tại hạn thực tế của đồng hồ khi máy chủ nhận yêu cầu tiếp theo.
+- **Nước đi và kết quả.** Hồ sơ ghi SAN và FEN cho cờ vua, FEN cho cờ tướng và ký hiệu tọa độ hoặc trạng thái lưới cho biến thể tương ứng. Trận đấu ghi phong cấp, chiếu, ăn quân và lý do kết thúc theo bộ luật đang chạy. Đấu thường hai người có thể đề nghị đi lại hoặc tạm dừng đồng hồ. Cả hai dạng yêu cầu đều cần đối thủ đồng ý. Khi đi lại, hồ sơ giữ nước đã thu hồi trong sự kiện và khôi phục đồng hồ về thời điểm bắt đầu lượt đó.
+- **Phân tích cờ vua.** Tên khai cuộc và mã ECO lấy từ [bộ dữ liệu Lichess CC0](https://github.com/lichess-org/chess-openings), khớp theo chuỗi SAN. Hồ sơ ván đã kết thúc hiển thị điểm vật chất/vị trí, tỷ lệ nước đạt điểm cao nhất và nhãn chất lượng từ bộ đánh giá một nước. Đây là phân tích nông của engine hiện có. Ván không khớp khai cuộc và nước cờ cũ thiếu ký hiệu có thể để trống.
+- **Dữ liệu trình duyệt.** Số lần ẩn trang, độ trễ đo từ trình duyệt, sự kiện mất mạng/có mạng và thống kê thời gian suy nghĩ là số liệu quan sát. Website ghi nền tảng Web. Các tín hiệu này không được dùng để tự động phạt hay kết luận gian lận.
+
+Chạy `npm run db:init` trước khi cập nhật ứng dụng. Bàn từ phiên bản trước được chuyển khi mở lại. Những mốc thời gian và trạng thái cũ chưa từng được lưu sẽ trống trong hồ sơ.

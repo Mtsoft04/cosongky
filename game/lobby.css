@@ -129,6 +129,14 @@
 .board-list-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 13px; }
 .room-create { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .room-create label { margin: 0 2px 0 0; }
+.room-create .ranked-option { display: inline-flex; align-items: center; gap: 5px; }
+.room-create .ranked-option input { min-height: 0; }
+.match-history-row { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--hub-line); }
+.match-history-row > a, #room-match-link { text-decoration: underline; text-underline-offset: 3px; }
+.room-clock { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.room-clock time { font: 700 16px/1.2 ui-monospace, monospace; white-space: nowrap; }
+.room-clock time[data-active="true"] { color: #236943; }
+.room-clock time[data-low="true"] { color: #9f392e; }
 .room-row, .presence-person, .invitation-row {
   display: flex;
   align-items: center;

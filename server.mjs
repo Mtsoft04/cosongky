@@ -170,7 +170,7 @@ app.get('/assets/:file', (req, res) => {
   res.sendFile(req.params.file, { root: root + 'auth' })
 })
 app.get('/game/:file', (req, res) => {
-  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs'].includes(req.params.file)) return res.sendStatus(404)
+  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs', 'time-controls.mjs'].includes(req.params.file)) return res.sendStatus(404)
   res.sendFile(req.params.file, { root: root + 'game' })
 })
 app.use('/api/game', createRoomRouter({ pool, currentUser }))

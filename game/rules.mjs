@@ -90,19 +90,21 @@ export function createRules(mode) {
       && Y(to) === (piece[0] === 'r' ? NY - 1 : 0)
   }
 
-  function result(board, turn, positionCount) {
-    const previous = sideName[otherSide(turn)]
+  function outcome(board, turn, positionCount) {
+    const winner = otherSide(turn)
+    const win = (reason, text) => ({ winner, reason, label: sideName[winner] + ' thắng: ' + text })
+    const draw = (reason, text) => ({ winner: 'draw', reason, label: 'Hòa: ' + text })
     if (!board.includes(turn + 'cK') && !board.includes(turn + 'xg')) {
-      return previous + ' thắng: đã bắt vua hoặc tướng.'
+      return win('king_capture', 'đã bắt vua hoặc tướng.')
     }
     const any = board.some((piece, from) => piece?.[0] === turn && legal(board, from).length)
     if (!any) {
       const check = thr(board, turn)
-      if (check) return previous + ' thắng: ' + (check & 1 ? 'chiếu hết vua.' : 'bắt tướng.')
-      if (mode === 'xq' || mode === 'up') return previous + ' thắng: đối phương hết nước đi.'
-      return 'Hòa: bên đến lượt hết nước đi hợp lệ mà không bị chiếu.'
+      if (check) return win('checkmate', check & 1 ? 'chiếu hết vua.' : 'bắt tướng.')
+      if (mode === 'xq' || mode === 'up') return win('stalemate', 'đối phương hết nước đi.')
+      return draw('stalemate', 'bên đến lượt hết nước đi hợp lệ mà không bị chiếu.')
     }
-    return positionCount >= 3 ? 'Hòa: thế cờ lặp lại ba lần.' : null
+    return positionCount >= 3 ? draw('threefold_repetition', 'thế cờ lặp lại ba lần.') : null
   }
 
   const LV=[{},{d:1,z:70},{d:2,z:25},{d:3,z:6},{d:4,ms:2500},{d:8,ms:3000}];
@@ -153,5 +155,6 @@ export function createRules(mode) {
     return best;
   }
 
-  return { NX, NY, initialBoard, legal, threat: thr, needsPromotion, result, pick }
+  const result = (board, turn, positionCount) => outcome(board, turn, positionCount)?.label ?? null
+  return { NX, NY, initialBoard, legal, threat: thr, needsPromotion, outcome, result, pick, evaluate: ev }
 }

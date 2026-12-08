@@ -52,6 +52,9 @@
               <option value="human">Người chơi</option>
               <option value="cpu">Máy</option>
             </select>
+            <label for="room-time">Đồng hồ</label>
+            <select id="room-time" name="timeControl"></select>
+            <label class="ranked-option"><input id="room-ranked" type="checkbox"> Xếp hạng Elo</label>
             <button class="hub-primary" type="submit">Tạo bàn</button>
           </form>
         </div>
@@ -63,6 +66,10 @@
         <h2 id="online-title"><span class="presence-mark" aria-hidden="true"></span> Đang online <span id="online-count"></span></h2>
         <div id="online-list">Đang tải…</div>
       </section>
+      <details class="hub-panel" id="match-history">
+        <summary>Ván đấu của bạn</summary>
+        <div id="match-history-list"></div>
+      </details>
     </aside>
   </main>
 </body>

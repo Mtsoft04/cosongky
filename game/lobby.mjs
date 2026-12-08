@@ -1,5 +1,6 @@
 import { games } from './rules.mjs'
 import { api, element, link, notice, poll, wirePresence } from './client.mjs'
+import { timeControls } from './time-controls.mjs'
 
 const byId = id => document.getElementById(id)
 const mode = new URLSearchParams(location.search).get('game')
@@ -33,6 +34,17 @@ if (!game) {
   byId('lobby-detail').textContent = 'Chọn một bàn đang mở hoặc tạo bàn của bạn.'
   byId('game-list').hidden = true
   byId('room-list').hidden = false
+  const control = byId('room-time')
+  const opponent = byId('room-opponent')
+  const ranked = byId('room-ranked')
+  for (const [key, option] of Object.entries(timeControls)) control.add(new Option(option.label, key))
+  function syncRanked() {
+    ranked.disabled = opponent.value === 'cpu' || control.value === 'none'
+    if (ranked.disabled) ranked.checked = false
+  }
+  syncRanked()
+  control.addEventListener('change', syncRanked)
+  opponent.addEventListener('change', syncRanked)
   document.title = game.name + ' | Sảnh Song Kỳ'
   const states = { waiting: 'Chờ người chơi', playing: 'Đang chơi', finished: 'Đã kết thúc' }
   let lastRooms
@@ -64,7 +76,8 @@ if (!game) {
     submit.disabled = true
     notice(feedback)
     try {
-      const room = await api('/rooms', { mode, opponent: byId('room-opponent').value })
+      const room = await api('/rooms', { mode, opponent: opponent.value,
+        timeControl: control.value, ranked: ranked.checked })
       location.assign('/room/' + room.code)
     } catch (error) {
       notice(feedback, error.message, true)
@@ -72,6 +85,31 @@ if (!game) {
     }
   })
 }
+
+byId('match-history').addEventListener('toggle', async event => {
+  if (!event.target.open) return
+  const history = byId('match-history-list')
+  history.textContent = 'Đang tải hồ sơ…'
+  try {
+    const { matches } = await api('/matches')
+    history.replaceChildren(...(matches.length ? matches.map(match => {
+      const row = element('div', undefined, 'match-history-row')
+      const duration = match.total_duration == null ? null : Math.floor(match.total_duration / 1000)
+      row.append(element('strong', 'Bàn ' + match.room_code),
+        element('span', (match.outcome?.label || 'Đang chơi hoặc kết quả cũ') + ' · ' + match.ply + ' lượt'),
+        link('Hồ sơ JSON', '/api/game/matches/' + match.match_id))
+      if (match.clock_label) row.append(element('span', match.clock_label + (duration == null ? ''
+        : ' · ' + Math.floor(duration / 60) + ' phút ' + (duration % 60) + ' giây'), 'room-row-meta'))
+      if (match.opening_name) row.append(element('span', match.eco_code + ' · ' + match.opening_name, 'room-row-meta'))
+      if (match.rating_after != null) row.append(element('span', 'Elo ' + match.rating_before + ' → ' + match.rating_after, 'room-row-meta'))
+      if (match.accuracy != null) row.append(element('span', 'Khớp engine một nước: ' + match.accuracy + '%', 'room-row-meta'))
+      if (match.pgn_available) row.append(link('PGN', '/api/game/matches/' + match.match_id + '?format=pgn'))
+      return row
+    }) : [element('p', 'Chưa có hồ sơ ván đấu.')]))
+  } catch (error) {
+    history.textContent = error.message
+  }
+})
 
 wirePresence({
   invitations: byId('invitation-list'),
