@@ -103,7 +103,7 @@ export function wirePresence({ invitations, invitationSection, online, count, fe
         const players = update.online.map(player => {
           const row = element('div', undefined, 'presence-person')
           row.append(element('span', player.name))
-          if (invite) {
+          if (invite && player.canInvite !== false) {
             const send = button('Mời', async () => {
               send.disabled = true
               try {

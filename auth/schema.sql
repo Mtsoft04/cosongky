@@ -90,3 +90,8 @@ CREATE TABLE IF NOT EXISTS songky_ratings (
   rating integer NOT NULL DEFAULT 1200,
   PRIMARY KEY (user_id, game_type, variant)
 );
+
+-- A public lobby board can host successive independent room sessions.
+ALTER TABLE songky_rooms ADD COLUMN IF NOT EXISTS showcase_code text;
+CREATE UNIQUE INDEX IF NOT EXISTS songky_rooms_showcase_open_idx
+  ON songky_rooms (showcase_code) WHERE showcase_code IS NOT NULL AND closed_at IS NULL;

@@ -13,6 +13,7 @@
   <header class="hub-header">
     <a class="hub-brand" href="/lobby"><span aria-hidden="true">棋</span> Song Kỳ</a>
     <nav class="hub-topnav" aria-label="Tài khoản và lối chơi">
+      <a href="#leaderboard">Xếp hạng</a>
       <a href="/play">Tập luyện</a>
       <a id="account-link" href="/" hidden>Đăng nhập</a>
       <span id="player-name" hidden></span>
@@ -59,6 +60,22 @@
           </form>
         </div>
         <div id="room-rows" aria-live="polite">Đang tải danh sách bàn…</div>
+      </section>
+      <section class="leaderboard hub-panel" id="leaderboard" aria-labelledby="leaderboard-title">
+        <div class="leaderboard-heading">
+          <h2 id="leaderboard-title">Bảng xếp hạng</h2>
+          <div class="leaderboard-filter">
+            <label for="leaderboard-mode">Trò chơi</label>
+            <select id="leaderboard-mode"></select>
+          </div>
+        </div>
+        <p id="leaderboard-status" class="room-row-meta" role="status">Đang tải bảng xếp hạng…</p>
+        <div class="leaderboard-scroll" tabindex="0" aria-label="Cuộn bảng xếp hạng">
+          <table class="leaderboard-table">
+            <thead><tr><th scope="col">Hạng</th><th scope="col">Kỳ thủ</th><th scope="col">Elo</th><th scope="col">Số ván</th></tr></thead>
+            <tbody id="leaderboard-rows"></tbody>
+          </table>
+        </div>
       </section>
     </div>
     <aside class="hub-sidebar">

@@ -4,7 +4,7 @@ import { timeControls } from './time-controls.mjs'
 import openings from './chess-openings.json' with { type: 'json' }
 
 export const engineVersion = 'songky-rules-1'
-const modes = {
+export const gameClasses = {
   ch: ['chess', 'standard'], xq: ['xiangqi', 'standard'], up: ['xiangqi', 'dark'],
   song: ['songky', 'original'], sb: ['songky', 'balanced']
 }
@@ -14,7 +14,7 @@ const coordinate = index => square(index).toLowerCase()
 const openingLimit = Math.max(...Object.keys(openings.lines).map(line => line.split(' ').length))
 
 export function createMatch(room, timeKey = 'none', ranked = false) {
-  const [game_type, variant] = modes[room.mode]
+  const [game_type, variant] = gameClasses[room.mode]
   const control = timeControls[timeKey]
   return {
     match_id: randomUUID(),
@@ -311,7 +311,7 @@ export function chessPgn(record) {
   const date = record.start_time ? record.start_time.slice(0, 10).replaceAll('-', '.') : '????.??.??'
   const header = [
     tag('Event', 'Song Ky'), tag('Site', 'Song Ky Online'), tag('Date', date), tag('Round', '-'),
-    tag('White', record.players.r?.id ?? '?'), tag('Black', record.players.b?.id ?? 'Song Ky AI'), tag('Result', result)
+    tag('White', record.players.r?.id ?? '?'), tag('Black', record.players.b?.name ?? record.players.b?.id ?? 'Song Ky AI'), tag('Result', result)
   ]
   const moves = record.move_list.map((move, index) => (index % 2 ? '' : Math.floor(index / 2) + 1 + '. ') + move.notation)
   return header.join('\n') + '\n\n' + [...moves, result].join(' ') + '\n'

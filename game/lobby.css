@@ -179,6 +179,19 @@
 .room-seats p { margin: 0; overflow-wrap: anywhere; }
 .room-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .room-layout #promo { margin: 10px 0; }
+.leaderboard { margin-top: 20px; scroll-margin-top: 15px; }
+.leaderboard-heading { display: flex; align-items: center; gap: 7px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.leaderboard-heading h2 { margin-right: auto; }
+.leaderboard-filter { display: inline-flex; align-items: center; gap: 8px; }
+.leaderboard-heading label { font-size: 12px; color: var(--hub-muted); }
+.leaderboard-scroll { max-height: 390px; overflow: auto; }
+.leaderboard-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.leaderboard-table th, .leaderboard-table td { padding: 9px 7px; border-bottom: 1px solid var(--hub-line); text-align: left; }
+.leaderboard-table thead th { position: sticky; top: 0; background: var(--hub-panel); color: var(--hub-muted); }
+.leaderboard-table :is(th,td):nth-child(3), .leaderboard-table :is(th,td):nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
+.leaderboard-table td:first-child { width: 46px; font-variant-numeric: tabular-nums; }
+.leaderboard-table .leaderboard-self { background: #e5ede1; }
+.leaderboard-you { color: var(--hub-muted); font-weight: 500; }
 @media (max-width: 820px) {
   .hub, .room-layout { grid-template-columns: minmax(0, 1fr); }
   .hub-sidebar { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }

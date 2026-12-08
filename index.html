@@ -78,7 +78,7 @@ td:first-child{white-space:nowrap;font-weight:600}
 <div class="room-heading"><h1 id="room-title">Bàn chơi</h1><code id="room-code"></code><button id="room-copy" type="button">Sao chép mã</button></div>
 <p id="room-feedback" class="room-feedback" role="status" hidden></p>
 </div>
-<div class="bw"><svg id="svg" viewBox="0 0 568 628" role="group" tabindex="0" aria-label="Bàn cờ Song Kỳ. Dùng phím mũi tên và Enter để chọn ô."></svg></div>
+<div id="board-frame" class="bw"><svg id="svg" viewBox="0 0 568 628" role="group" tabindex="0" aria-label="Bàn cờ Song Kỳ. Dùng phím mũi tên và Enter để chọn ô."></svg></div>
 </div>
 <aside>
 <section class="hub-panel" id="room-panel" hidden aria-labelledby="room-panel-title">
@@ -87,7 +87,7 @@ td:first-child{white-space:nowrap;font-weight:600}
 <div class="room-clock"><p id="room-red"></p><time id="room-red-time" hidden></time></div>
 <div class="room-clock"><p id="room-blue"></p><time id="room-blue-time" hidden></time></div>
 </div>
-<p id="room-state"></p>
+<p id="room-state" aria-live="polite"></p>
 <p id="room-match-meta" hidden></p>
 <a id="room-match-link" hidden>Hồ sơ ván</a>
 <p id="room-draw-status" role="status" hidden></p>
@@ -342,6 +342,8 @@ const tab=n=>{document.getElementById('play').hidden=n!=1;document.getElementByI
 document.getElementById('t1').onclick=()=>tab(1);
 document.getElementById('t2').onclick=()=>tab(2);
 function updateRoom(next) {
+  if (next.redirect) return location.replace(next.redirect);
+  if (next.seat_status) return showSeat(next);
   if (room && next.revision < room.revision) return;
   const nextServerTime = next.game.match?.server_now ?? 0;
   if (!clockSnapshot || next.revision > (room?.revision ?? -1) || nextServerTime >= clockSnapshot.server_now) {
@@ -350,6 +352,7 @@ function updateRoom(next) {
   }
   if (room && next.revision === room.revision) return;
   room = next;
+  byId('board-frame').hidden = false;
   if (mode !== next.mode) setGameMode(next.mode);
   const { board, turn: nextTurn, moves, end: outcome } = next.game;
   bd = board;
@@ -362,6 +365,7 @@ function updateRoom(next) {
     +(item.move_think_time == null ? '' : ' · '+(item.move_think_time/1000).toFixed(1)+' s'));
   sel = null; legal = []; pend = null;
   byId('room-title').textContent = games[mode].name;
+  byId('room-code').textContent = next.displayCode || next.code;
   byId('room-back').href = '/lobby?game='+mode;
   byId('room-back').textContent = 'Danh sách bàn';
   byId('room-red').textContent = 'Đỏ · '+next.host+(next.side==='r'?' (bạn)':'');
@@ -370,7 +374,8 @@ function updateRoom(next) {
   byId('room-state').textContent = next.closed?'Bàn đã đóng':next.status==='waiting'?'Chờ người chơi'
     :next.status==='finished'?'Ván đã kết thúc':next.side?'Đang chơi':'Đang xem bàn';
   byId('room-join').hidden = next.closed || next.side || next.status!=='waiting';
-  byId('room-opponent-toggle').hidden = next.closed || !next.isHost || Boolean(next.guest || moves.length || end);
+  byId('room-join').textContent = 'Ngồi ghế Lam';
+  byId('room-opponent-toggle').hidden = next.closed || !next.isHost || !next.canChangeOpponent || Boolean(next.guest || moves.length || end);
   byId('room-opponent-toggle').textContent = next.opponent==='human'?'Chơi với máy':'Chơi với người';
   byId('room-rematch').hidden = next.closed || !next.isHost || !end;
   byId('room-resign').hidden = next.closed || !next.side || next.status!=='playing';
@@ -379,7 +384,7 @@ function updateRoom(next) {
   byId('room-online-section').hidden = next.closed || !next.isHost || next.status!=='waiting';
   const match = next.game.match;
   const offer = match?.draw_offer;
-  const activeOnlinePlayer = !next.closed && next.side && next.status==='playing' && next.opponent==='human';
+  const activeOnlinePlayer = !next.closed && next.side && next.status==='playing' && next.allowOffers;
   byId('room-draw-offer').hidden = !activeOnlinePlayer || Boolean(offer);
   byId('room-draw-accept').hidden = !activeOnlinePlayer || !offer || offer.side===next.side;
   byId('room-draw-decline').hidden = byId('room-draw-accept').hidden;
@@ -407,8 +412,29 @@ function updateRoom(next) {
     if (match.game_mode==='ranked') byId('room-opponent-toggle').hidden = true;
   }
   updateClocks();
-  document.title = 'Bàn '+next.code+' | '+games[mode].name;
+  document.title = 'Bàn '+(next.displayCode || next.code)+' | '+games[mode].name;
   render();
+}
+
+function showSeat(next) {
+  if (room?.seat_status === next.seat_status && room.host === next.host && room.guest === next.guest) return;
+  room = next;
+  clockSnapshot = null;
+  bd = null;
+  const open = next.seat_status === 'open';
+  byId('room-title').textContent = games[next.mode].name;
+  byId('room-code').textContent = next.code;
+  byId('room-back').href = '/lobby?game='+next.mode;
+  byId('room-back').textContent = 'Danh sách bàn';
+  byId('room-red').textContent = 'Đỏ · '+(open?'Ghế trống':next.host);
+  byId('room-blue').textContent = 'Lam · '+(open?next.host:next.guest);
+  byId('room-state').textContent = open ? 'Có ghế trống. Bạn có thể vào và bắt đầu ván.'
+    : 'Bàn đã có người chơi. Vui lòng đợi ván đấu kết thúc hoặc khi có ghế trống.';
+  byId('board-frame').hidden = true;
+  for (const action of document.querySelectorAll('.room-actions button')) action.hidden = true;
+  byId('room-join').textContent = 'Ngồi vào bàn';
+  byId('room-join').hidden = !open;
+  document.title = 'Bàn '+next.code+' | '+games[next.mode].name;
 }
 
 function updateClocks() {
@@ -443,7 +469,8 @@ async function roomAction(action, params = {}) {
   notice(roomFeedback);
   if (bd) render();
   try {
-    updateRoom(await api('/rooms/'+roomCode+'/'+action, params));
+    const code = room?.seat_status ? room.code : roomCode;
+    updateRoom(await api('/rooms/'+code+'/'+action, params));
     if (action === 'close') location.assign('/lobby?game='+mode);
   } catch (error) {
     notice(roomFeedback, error.message, true);
@@ -463,11 +490,12 @@ function setupRoom() {
   for (const id of ['room-heading','room-panel','room-brand','lobby-link']) byId(id).hidden = false;
   byId('room-code').textContent = roomCode;
   byId('room-copy').onclick = async () => {
+    const code = room?.displayCode || room?.code || roomCode;
     try {
-      await navigator.clipboard.writeText(roomCode);
+      await navigator.clipboard.writeText(code);
       notice(roomFeedback, 'Đã sao chép mã bàn.');
     } catch {
-      notice(roomFeedback, 'Mã bàn: '+roomCode+'. Bạn có thể chọn và sao chép mã.');
+      notice(roomFeedback, 'Mã bàn: '+code+'. Bạn có thể chọn và sao chép mã.');
     }
   };
   byId('room-join').onclick = () => roomAction('join');

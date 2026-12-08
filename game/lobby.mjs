@@ -6,6 +6,40 @@ const byId = id => document.getElementById(id)
 const mode = new URLSearchParams(location.search).get('game')
 const game = Object.hasOwn(games, mode) ? games[mode] : null
 const feedback = byId('lobby-feedback')
+const rankingSelect = byId('leaderboard-mode')
+for (const [key, item] of Object.entries(games)) rankingSelect.add(new Option(item.name, key))
+rankingSelect.value = game ? mode : 'song'
+let rankRequest = 0
+let lastRanking
+
+async function showRanking() {
+  const requested = ++rankRequest
+  const selected = rankingSelect.value
+  const status = byId('leaderboard-status')
+  try {
+    const { standings } = await api('/leaderboard?mode=' + selected)
+    if (requested !== rankRequest) return
+    const fingerprint = JSON.stringify(standings)
+    status.hidden = true
+    if (fingerprint === lastRanking) return
+    lastRanking = fingerprint
+    byId('leaderboard-rows').replaceChildren(...standings.map(entry => {
+      const row = element('tr')
+      if (entry.self) row.className = 'leaderboard-self'
+      const name = element('th', entry.name)
+      name.scope = 'row'
+      if (entry.self) name.append(element('span', ' (bạn)', 'leaderboard-you'))
+      row.append(element('td', String(entry.rank)), name, element('td', String(entry.rating)), element('td', String(entry.played)))
+      return row
+    }))
+  } catch {
+    if (requested !== rankRequest) return
+    status.textContent = 'Chưa tải được bảng xếp hạng. Đang thử lại…'
+    status.hidden = false
+  }
+}
+rankingSelect.addEventListener('change', showRanking)
+poll(showRanking, 15000)
 
 byId('code-form').addEventListener('submit', event => {
   event.preventDefault()

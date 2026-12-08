@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto'
+import { Worker } from 'node:worker_threads'
 import { Router } from 'express'
 import { createRules, games, otherSide, sideName } from './rules.mjs'
 import { timeControls } from './time-controls.mjs'
-import { applyMatchMove, chessPgn, createMatch, endMatch, hydrateMatch, publicMatch, resolveTimeout, saveMatch, startMatch, takeBack } from './matches.mjs'
+import { applyMatchMove, chessPgn, createMatch, endMatch, gameClasses, hydrateMatch, publicMatch, resolveTimeout, saveMatch, startMatch, takeBack } from './matches.mjs'
+import { findShowcase, presentMatch, scheduledSeat, showcaseLevel, showcasePresence, showcaseRanking, showcasesFor } from './showcase.mjs'
 
 const roomColumns = `r.*, h.name AS host_name, g.name AS guest_name, clock_timestamp() AS db_now`
 const roomPlayers = `FROM songky_rooms r
@@ -20,12 +22,16 @@ function newGame(mode) {
 }
 
 function roomSummary(room, userId) {
+  const profile = room.game.match?.showcase_profile
   return {
     code: room.code,
+    displayCode: room.showcase_code || room.code,
     mode: room.mode,
-    opponent: room.opponent,
+    opponent: profile ? 'human' : room.opponent,
     host: room.host_name,
-    guest: room.guest_name,
+    guest: profile?.name ?? room.guest_name,
+    allowOffers: Boolean(room.guest_id),
+    canChangeOpponent: !profile,
     isHost: room.host_id === userId,
     side: room.host_id === userId ? 'r' : room.guest_id === userId ? 'b' : null,
     status: room.game.end ? 'finished'
@@ -36,12 +42,14 @@ function roomSummary(room, userId) {
 
 function roomState(room, userId) {
   const { board, turn, moves, end } = room.game
+  const match = publicMatch(room.game, Number(room.db_now))
+  if (match && room.game.match.showcase_profile) match.game_mode = 'casual'
   return {
     ...roomSummary(room, userId),
     revision: room.revision,
     game: {
       board: board.map(piece => piece?.length > 3 ? piece.slice(0, 3) + '?' : piece),
-      turn, end, match: publicMatch(room.game, Number(room.db_now)),
+      turn, end, match,
       moves: moves.map(({ piece, from, to, capture, promotion, notation, move_think_time }) =>
         ({ piece, from, to, capture, promotion, notation, move_think_time }))
     }
@@ -112,6 +120,63 @@ async function inTransaction(pool, action) {
   }
 }
 
+async function checkRoomLimit(db, owner) {
+  await db.query('SELECT id FROM songky_users WHERE id = $1 FOR UPDATE', [owner])
+  const existing = await db.query(
+    `SELECT count(*)::int AS total FROM songky_rooms
+     WHERE host_id = $1 AND closed_at IS NULL AND updated_at > now() - interval '6 hours'`, [owner]
+  )
+  requireRoom(existing.rows[0].total < 12, 409, 'Bạn đã mở 12 bàn gần đây. Hãy đóng bớt một bàn để tạo mới.')
+}
+
+async function openRoom(db, owner, { mode, opponent, timeControl, ranked, slot }) {
+  await checkRoomLimit(db, owner)
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = randomBytes(4).toString('hex').toUpperCase()
+    if (findShowcase(code)) continue
+    const game = newGame(mode)
+    const initial = { code, mode, host_id: owner, guest_id: null, opponent, game }
+    game.match = createMatch(initial, timeControl, ranked)
+    if (slot) {
+      game.match.ai_level = showcaseLevel
+      game.match.showcase_profile = { id: slot.guest.id, name: slot.guest.name }
+    }
+    if (opponent === 'cpu') await startMatch(db, initial, await serverTime(db))
+    const { rowCount } = await db.query(
+      `INSERT INTO songky_rooms (code, mode, host_id, opponent, game, showcase_code)
+       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (code) DO NOTHING`, [code, mode, owner, opponent, game, slot?.code ?? null]
+    )
+    if (rowCount) {
+      await saveMatch(db, initial)
+      return getRoom(db, code)
+    }
+  }
+  throw new RoomError(503, 'Chưa cấp được mã bàn. Vui lòng thử lại.')
+}
+
+function seatOccupied(room, now) {
+  return room && !room.game.end && now - Number(room.updated_at) < 45 * 60 * 1000
+}
+
+function publishedSeat(slot, room, now) {
+  if (!seatOccupied(room, now)) return scheduledSeat(slot, now)
+  return {
+    code: slot.code, mode: slot.mode, host: room.host_name, guest: slot.guest.name,
+    status: 'playing', seat_status: 'occupied'
+  }
+}
+
+function strongestReply(mode, game) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./engine-worker.mjs', import.meta.url), {
+      workerData: { mode, board: game.board, side: game.turn, level: showcaseLevel }
+    })
+    worker.once('message', resolve)
+    worker.once('error', reject)
+    worker.once('exit', code => reject(new Error('Engine worker exited with code ' + code)))
+  })
+}
+
 export function createRoomRouter({ pool, currentUser }) {
   const router = Router()
 
@@ -151,7 +216,41 @@ export function createRoomRouter({ pool, currentUser }) {
          ORDER BY i.created_at DESC LIMIT 20`, [player]
       )
     ])
-    res.json({ online: online.rows, invites: invites.rows })
+    res.json({ online: [...online.rows, ...showcasePresence(Date.now())], invites: invites.rows })
+  })
+
+  router.get('/leaderboard', async (req, res) => {
+    const { mode = 'song' } = req.query
+    requireRoom(validMode(mode), 400, 'Trò chơi không hợp lệ.')
+    const [type, variant] = gameClasses[mode]
+    const { rows: standings } = await pool.query(
+      `WITH games AS (
+        SELECT red_id, blue_id, data->'showcase_profile'->>'id' AS public_guest
+        FROM songky_matches WHERE ended_at IS NOT NULL
+         AND data->>'game_type' = $1 AND data->>'variant' = $2 AND CAST(data->>'ply' AS int) > 0
+      ), counts AS (
+        SELECT id, count(*)::int AS played FROM (
+          SELECT red_id AS id FROM games UNION ALL SELECT blue_id FROM games
+        ) participants WHERE id IS NOT NULL GROUP BY id
+      ), public_counts AS (
+        SELECT public_guest, count(*)::int AS played FROM games WHERE public_guest IS NOT NULL GROUP BY public_guest
+      ), entries AS (
+        SELECT u.id::text AS id, u.name, COALESCE(r.rating, 1200) AS rating, COALESCE(c.played, 0) AS played, false AS listed
+        FROM songky_users u LEFT JOIN counts c ON c.id = u.id
+        LEFT JOIN songky_ratings r ON r.user_id = u.id AND r.game_type = $1 AND r.variant = $2
+        WHERE c.id IS NOT NULL OR r.user_id IS NOT NULL
+        UNION ALL
+        SELECT p.id, p.name, p.rating, p.played + COALESCE(c.played, 0), true
+        FROM jsonb_to_recordset($3::jsonb) AS p(id text, name text, rating int, played int)
+        LEFT JOIN public_counts c ON c.public_guest = p.id
+      ), ranked AS (
+        SELECT *, row_number() OVER (ORDER BY rating DESC, played DESC, name, id)::int AS rank FROM entries
+      )
+      SELECT id, name, rating, played, rank, id = $4 AS self
+      FROM ranked WHERE rank <= 50 OR listed OR id = $4 ORDER BY rank`,
+      [type, variant, JSON.stringify(showcaseRanking(mode)), req.player.id]
+    )
+    res.json({ standings })
   })
 
   router.get('/rooms', async (req, res) => {
@@ -160,13 +259,26 @@ export function createRoomRouter({ pool, currentUser }) {
     const { rows } = await pool.query(
       `SELECT r.code, r.mode, r.host_id, r.guest_id, r.opponent, r.closed_at,
          h.name AS host_name, g.name AS guest_name, jsonb_build_object('end', r.game->>'end') AS game
-       ${roomPlayers} WHERE r.mode = $1 AND r.closed_at IS NULL
+       ${roomPlayers} WHERE r.mode = $1 AND r.closed_at IS NULL AND r.showcase_code IS NULL
        AND (r.updated_at > now() - interval '6 hours' OR $2 IN (r.host_id, r.guest_id))
        ORDER BY ($2 IN (r.host_id, COALESCE(r.guest_id, r.host_id))) DESC,
          (r.opponent = 'human' AND r.guest_id IS NULL AND r.game->>'end' IS NULL) DESC,
          r.updated_at DESC LIMIT 60`, [mode, req.player.id]
     )
-    res.json({ rooms: rows.map(room => roomSummary(room, req.player.id)) })
+    const { rows: sessions } = await pool.query(
+      `SELECT r.showcase_code, r.updated_at, r.host_id, h.name AS host_name,
+         jsonb_build_object('end', r.game->>'end') AS game
+       FROM songky_rooms r JOIN songky_users h ON h.id = r.host_id
+       WHERE r.mode = $1 AND r.showcase_code IS NOT NULL AND r.closed_at IS NULL`, [mode]
+    )
+    const leases = new Map(sessions.map(row => [row.showcase_code, row]))
+    const now = Date.now()
+    const publicSeats = showcasesFor(mode).map(slot => {
+      const current = leases.get(slot.code)
+      const state = publishedSeat(slot, current, now)
+      return seatOccupied(current, now) && current.host_id === req.player.id ? { ...state, side: 'r' } : state
+    })
+    res.json({ rooms: [...rows.map(room => roomSummary(room, req.player.id)), ...publicSeats] })
   })
 
   router.post('/rooms', async (req, res) => {
@@ -174,36 +286,44 @@ export function createRoomRouter({ pool, currentUser }) {
     requireRoom(validMode(mode) && validOpponent(opponent), 400, 'Chọn trò chơi và đối thủ hợp lệ.')
     requireRoom(typeof timeControl === 'string' && Object.hasOwn(timeControls, timeControl) && typeof ranked === 'boolean'
       && (!ranked || (opponent === 'human' && timeControl !== 'none')), 400, 'Đấu xếp hạng cần hai người và đồng hồ.')
-    const room = await inTransaction(pool, async db => {
-      const owner = req.player.id
-      await db.query('SELECT id FROM songky_users WHERE id = $1 FOR UPDATE', [owner])
-      const existing = await db.query(
-        `SELECT count(*)::int AS total FROM songky_rooms
-         WHERE host_id = $1 AND closed_at IS NULL AND updated_at > now() - interval '6 hours'`, [owner]
-      )
-      requireRoom(existing.rows[0].total < 12, 409, 'Bạn đã mở 12 bàn gần đây. Hãy đóng bớt một bàn để tạo mới.')
-      const game = newGame(mode)
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const code = randomBytes(4).toString('hex').toUpperCase()
-        const initial = { code, mode, host_id: owner, guest_id: null, opponent, game }
-        game.match = createMatch(initial, timeControl, ranked)
-        const now = await serverTime(db)
-        if (opponent === 'cpu') await startMatch(db, initial, now)
-        const { rowCount } = await db.query(
-          `INSERT INTO songky_rooms (code, mode, host_id, opponent, game)
-           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (code) DO NOTHING`, [code, mode, owner, opponent, game]
-        )
-        if (rowCount) { await saveMatch(db, initial); return getRoom(db, code) }
-      }
-      throw new RoomError(503, 'Chưa cấp được mã bàn. Vui lòng thử lại.')
-    })
+    const room = await inTransaction(pool, db => openRoom(db, req.player.id, { mode, opponent, timeControl, ranked }))
     res.status(201).json(roomState(room, req.player.id))
   })
+
+  async function existingSeat(db, slot, lock = false) {
+    const { rows } = await db.query(
+      `SELECT ${roomColumns} ${roomPlayers}
+       WHERE r.showcase_code = $1 AND r.closed_at IS NULL ${lock ? 'FOR UPDATE OF r' : ''}`, [slot.code]
+    )
+    return rows[0]
+  }
+
+  async function occupySeat(req, slot) {
+    return inTransaction(pool, async db => {
+      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 81931))', [slot.code])
+      const current = await existingSeat(db, slot, true)
+      const now = await serverTime(db)
+      if (seatOccupied(current, now)) {
+        if (current.host_id === req.player.id) return current
+        throw new RoomError(409, 'Bàn đã có người chơi. Vui lòng đợi ván đấu kết thúc hoặc khi có ghế trống.')
+      }
+      requireRoom(scheduledSeat(slot, now).seat_status === 'open', 409,
+        'Bàn đã có người chơi. Vui lòng đợi ván đấu kết thúc hoặc khi có ghế trống.')
+      if (current) {
+        if (!current.game.end) {
+          endMatch(current.game, 'b', 'abandonment', 'Lam thắng: đối phương đã rời bàn.', now)
+        }
+        current.closed_at = new Date(now)
+        await writeRoom(db, current)
+      }
+      return openRoom(db, req.player.id, { mode: slot.mode, opponent: 'cpu', timeControl: 'none', ranked: false, slot })
+    })
+  }
 
   router.get('/matches', async (req, res) => {
     const { rows } = await pool.query(
       `SELECT id AS match_id, room_code, started_at, ended_at,
-        data->>'game_type' AS game_type, data->>'variant' AS variant, data->>'game_mode' AS game_mode,
+        data->>'game_type' AS game_type, data->>'variant' AS variant, CASE WHEN data ? 'showcase_profile' THEN 'casual' ELSE data->>'game_mode' END AS game_mode,
         data->'outcome' AS outcome, data->'ply' AS ply, data->'total_duration' AS total_duration,
         data->'time_control'->>'label' AS clock_label,
         data->>'opening_name' AS opening_name, data->>'eco_code' AS eco_code,
@@ -224,12 +344,13 @@ export function createRoomRouter({ pool, currentUser }) {
       'SELECT data FROM songky_matches WHERE id = $1 AND $2 IN (red_id, blue_id)', [id, req.player.id]
     )
     requireRoom(rows.length, 404, 'Không tìm thấy hồ sơ ván.')
+    const record = presentMatch(rows[0].data)
     if (req.query.format === 'pgn') {
-      const pgn = chessPgn(rows[0].data)
+      const pgn = chessPgn(record)
       requireRoom(pgn, 409, 'Chỉ xuất PGN khi ván cờ vua có đủ ký hiệu SAN.')
       return res.attachment(id + '.pgn').type('text/plain').send(pgn)
     }
-    const { board, initial_board, telemetry, events, ...data } = rows[0].data
+    const { board, initial_board, telemetry, events, ...data } = record
     const mask = pieces => pieces?.map(piece => piece?.length > 3 ? piece.slice(0, 3) + '?' : piece) ?? null
     const playerSide = data.players.r?.id === req.player.id ? 'r' : 'b'
     const samples = data.move_list.filter(move => move.side === playerSide && move.move_think_time != null)
@@ -251,7 +372,21 @@ export function createRoomRouter({ pool, currentUser }) {
 
   router.get('/rooms/:code', async (req, res) => {
     let room = await getRoom(pool, req.roomCode)
-    requireRoom(room, 404, 'Không tìm thấy bàn chơi.')
+    if (!room) {
+      const slot = findShowcase(req.roomCode)
+      requireRoom(slot, 404, 'Không tìm thấy bàn chơi.')
+      const active = await existingSeat(pool, slot)
+      const now = Date.now()
+      if (seatOccupied(active, now) && active.host_id === req.player.id) {
+        return res.json({ redirect: '/room/' + active.code })
+      }
+      return res.json(publishedSeat(slot, active, now))
+    }
+    if (room.showcase_code && room.host_id !== req.player.id) {
+      const slot = findShowcase(room.showcase_code)
+      requireRoom(slot, 404, 'Không tìm thấy bàn chơi.')
+      return res.json(publishedSeat(slot, await existingSeat(pool, slot), Date.now()))
+    }
     if (!room.game.match || resolveTimeout(room, Number(room.db_now))) {
       room = await inTransaction(pool, async db => {
         const locked = await getRoom(db, req.roomCode, true)
@@ -267,11 +402,19 @@ export function createRoomRouter({ pool, currentUser }) {
 
   router.post('/rooms/:code/:action', async (req, res) => {
     const action = req.params.action
+    const slot = findShowcase(req.roomCode)
+    if (slot && !await getRoom(pool, req.roomCode)) {
+      requireRoom(action === 'join', 404, 'Thao tác không áp dụng cho bàn này.')
+      const room = await occupySeat(req, slot)
+      return res.json({ redirect: '/room/' + room.code })
+    }
     const player = req.player.id
     const body = req.body || {}
     const updated = await inTransaction(pool, async db => {
       const room = await getRoom(db, req.roomCode, true)
       requireRoom(room && !room.closed_at, 404, 'Bàn đã đóng hoặc không tồn tại.')
+      requireRoom(!room.showcase_code || room.host_id === player, 409,
+        'Bàn đã có người chơi. Vui lòng đợi ván đấu kết thúc hoặc khi có ghế trống.')
       const side = roomSummary(room, player).side
       const { game, mode } = room
       const match = hydrateMatch(room)
@@ -289,6 +432,7 @@ export function createRoomRouter({ pool, currentUser }) {
           break
         case 'opponent':
           requireRoom(side === 'r', 403, 'Chỉ chủ bàn có thể đổi đối thủ.')
+          requireRoom(!match.showcase_profile, 409, 'Bàn này đã có đối thủ.')
           requireRoom(match.game_mode !== 'ranked', 409, 'Bàn xếp hạng chỉ dành cho hai người chơi.')
           requireRoom(untouched && !room.guest_id, 409, 'Chỉ đổi đối thủ trước khi ván bắt đầu và ghế Lam còn trống.')
           requireRoom(validOpponent(body.opponent), 400, 'Đối thủ không hợp lệ.')
@@ -316,7 +460,7 @@ export function createRoomRouter({ pool, currentUser }) {
           const rules = createRules(mode)
           requireRoom(applyMatchMove(game, rules, mode, from, to, promotion, now), 400, 'Nước đi không hợp lệ.')
           if (!game.end && room.opponent === 'cpu') {
-            const response = rules.pick(game.board, game.turn, 1)
+            const response = match.showcase_profile ? await strongestReply(mode, game) : rules.pick(game.board, game.turn, 1)
             if (response) {
               const [start, finish] = response
               const afterSearch = await serverTime(db)
@@ -336,6 +480,10 @@ export function createRoomRouter({ pool, currentUser }) {
           requireRoom(side === 'r' && game.end, 409, 'Chủ bàn có thể bắt đầu ván mới sau khi ván kết thúc.')
           room.game = newGame(mode)
           room.game.match = createMatch(room, match.time_control.key, match.game_mode === 'ranked')
+          if (match.showcase_profile) {
+            room.game.match.showcase_profile = match.showcase_profile
+            room.game.match.ai_level = showcaseLevel
+          }
           if (room.guest_id || room.opponent === 'cpu') await startMatch(db, room, now)
           break
         case 'draw-offer':
