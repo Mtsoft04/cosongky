@@ -11,12 +11,13 @@ const control=(text,handler)=>{
   return button
 }
 
-export function createVariantBoard(root) {
+export function createVariantBoard(root, controls) {
   const toolbar=document.createElement('div'), board=document.createElement('div')
   const summary=document.createElement('div'), instruction=document.createElement('p')
   toolbar.className='variant-tools';board.className='variant-grid'
   summary.className='variant-summary';instruction.className='variant-instruction'
-  root.replaceChildren(summary,board,toolbar,instruction)
+  root.replaceChildren(board)
+  controls.replaceChildren(summary,toolbar,instruction)
   let selected=[], reserve=null, alternatives=[], previous, options=[], mode, config, state, enabled, perspective, submit
   let focusPoint=null
   board.addEventListener('focusin',event=>{

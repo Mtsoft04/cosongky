@@ -83,6 +83,7 @@ td:first-child{white-space:nowrap;font-weight:600}
   <svg id="svg" viewBox="0 0 568 628" role="group" tabindex="0" aria-label="Bàn cờ Song Kỳ. Dùng phím mũi tên và Enter để chọn ô."></svg>
   <div id="variant-board" hidden></div>
   <div id="board-seat-bottom"></div>
+  <div id="variant-controls" hidden></div>
 </div>
 <div id="seat-staging" hidden>
   <article class="board-seat" id="seat-r" data-side="r">
@@ -245,7 +246,7 @@ import { createVariantBoard } from '/game/variant-board.mjs';
 const S=60,M=44,COL={r:'#b3261e',b:'#1d3a7a'};
 const G=p=>p[1]=='c'?'♚♛♜♝♞♟'['KQRBNP'.indexOf(p[2])]+'\uFE0E':(p[0]=='r'?'帥仕相俥傌炮兵':'將士象車馬砲卒')['gaerncp'.indexOf(p[2])];
 const byId = id => document.getElementById(id);
-const variantBoard = createVariantBoard(byId('variant-board'));
+const variantBoard = createVariantBoard(byId('variant-board'),byId('variant-controls'));
 let variant, variantEngine;
 const colorName = side => gameSideName(mode,side);
 const seatCards = { r: byId('seat-r'), b: byId('seat-b') };
@@ -259,6 +260,9 @@ const LEG={sb:'Song Kỳ cân bằng: Lam bỏ hậu và hai tốt ở B, H; Đ�
 function setGameMode(next) {
   mode = next;
   variantEngine = variantRules(mode);
+  const game=games[mode];
+  const fit=mode==='hex'?1.45:game.width?game.width/game.height:mode==='ch'?1:.9;
+  byId('board-frame').style.setProperty('--board-fit-ratio',fit);
   const guide=byId('variant-guide');
   guide.hidden=!variantEngine;
   byId('legacy-guide').hidden=Boolean(variantEngine);
@@ -355,7 +359,8 @@ function playVariant(action){
 
 function render(){
   byId('variant-board').hidden = !variant;
-  svg.hidden = Boolean(variant);
+  byId('variant-controls').hidden = !variant;
+  svg.toggleAttribute('hidden', Boolean(variant));
   if (variant) {
     const canPlay = !end && !thinking && (roomCode
       ? Boolean(room && !roomBusy && !room.closed && !room.game.match?.paused && room.status==='playing' && room.side===turn)
@@ -504,7 +509,9 @@ function updateSeats() {
     const own = roomCode ? room?.side === side : Boolean(vs && side === me);
     const profile = roomCode ? room?.players?.[side] : own ? practicePlayer : {name:vs?'Máy':'Người chơi '+colorName(side)};
     const name = profile?.name || 'Ghế trống';
-    byId(side==='r'?'room-red':'room-blue').textContent = name+(own&&name!=='Bạn'?' (bạn)':'');
+    const seatName = byId(side==='r'?'room-red':'room-blue');
+    seatName.textContent = name+(own&&name!=='Bạn'?' (bạn)':'');
+    seatName.title = seatName.textContent;
     const image = byId('seat-'+side+'-image');
     const initial = byId('seat-'+side+'-initial');
     initial.textContent = Array.from(name.trim())[0]?.toLocaleUpperCase('vi') || NM[side][0];
@@ -514,6 +521,7 @@ function updateSeats() {
     if (!profile?.avatar) image.removeAttribute('src');
     const bio = byId('seat-'+side+'-bio');
     bio.textContent = profile?.bio || '';
+    bio.title = bio.textContent;
     bio.hidden = !profile?.bio;
   }
 }
@@ -586,7 +594,8 @@ function updateRoom(next) {
   byId('room-back').href = '/lobby?game='+mode;
   byId('room-back').textContent = 'Danh sách bàn';
   byId('room-occupants').hidden = true;
-  byId('room-state').textContent = next.closed?'Bàn đã đóng':next.status==='waiting'?'Chờ người chơi'
+  byId('room-state').textContent = next.closed?'Bàn đã đóng':next.status==='waiting'
+    ? next.side?'Chờ đối thủ vào ghế '+colorName('b')+'. Có thể gửi mã bàn để mời bạn.':'Chọn ngồi ghế '+colorName('b')+' để bắt đầu.'
     :next.status==='finished'?'Ván đã kết thúc':next.side?'Đang chơi':next.spectatorMessage || 'Đang xem bàn';
   byId('room-join').hidden = next.closed || next.side || next.status!=='waiting';
   byId('room-join').textContent = 'Ngồi ghế '+colorName('b');
@@ -713,6 +722,8 @@ async function roomAction(action, params = {}) {
 }
 
 function setupRoom() {
+  byId('board-frame').hidden = true;
+  byId('room-state').textContent = 'Đang tải bàn…';
   byId('t1').textContent = 'Bàn chơi';
   for (const id of ['practice-heading','practice-settings','practice-actions','account-link']) byId(id).hidden = true;
   for (const id of ['room-heading','room-panel']) byId(id).hidden = false;

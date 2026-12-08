@@ -61,28 +61,30 @@
         </form>
         <div id="room-rows" aria-live="polite">Đang tải danh sách bàn…</div>
       </section>
-      <section class="leaderboard hub-panel" id="leaderboard" aria-labelledby="leaderboard-title">
-        <div class="leaderboard-heading">
-          <h2 id="leaderboard-title">Bảng xếp hạng</h2>
-          <div class="leaderboard-filter">
-            <label for="leaderboard-mode">Trò chơi</label>
-            <select id="leaderboard-mode"></select>
-          </div>
-        </div>
-        <p id="leaderboard-status" class="room-row-meta" role="status">Đang tải bảng xếp hạng…</p>
-        <div class="leaderboard-scroll" tabindex="0" aria-label="Cuộn bảng xếp hạng">
-          <table class="leaderboard-table">
-            <thead><tr><th scope="col">Hạng</th><th scope="col">Kỳ thủ</th><th scope="col">Elo</th><th scope="col">Số ván</th></tr></thead>
-            <tbody id="leaderboard-rows"></tbody>
-          </table>
-        </div>
-      </section>
     </div>
     <aside class="hub-sidebar">
-      <section class="hub-panel" aria-labelledby="online-title">
-        <h2 id="online-title"><span class="presence-mark" aria-hidden="true"></span> Đang online <span id="online-count"></span></h2>
-        <div id="online-list" class="online-scroll" tabindex="0" aria-label="Cuộn danh sách kỳ thủ online">Đang tải…</div>
-      </section>
+      <div class="lobby-community">
+        <section class="hub-panel" aria-labelledby="online-title">
+          <h2 id="online-title"><span class="presence-mark" aria-hidden="true"></span> Đang online <span id="online-count"></span></h2>
+          <div id="online-list" class="online-scroll" tabindex="0" aria-label="Cuộn danh sách kỳ thủ online">Đang tải…</div>
+        </section>
+        <section class="leaderboard hub-panel" id="leaderboard" aria-labelledby="leaderboard-title">
+          <div class="leaderboard-heading">
+            <h2 id="leaderboard-title">Bảng xếp hạng</h2>
+            <div class="leaderboard-filter">
+              <label for="leaderboard-mode">Trò chơi</label>
+              <select id="leaderboard-mode"></select>
+            </div>
+          </div>
+          <p id="leaderboard-status" class="room-row-meta" role="status">Đang tải bảng xếp hạng…</p>
+          <div class="leaderboard-scroll" tabindex="0" aria-label="Cuộn bảng xếp hạng">
+            <table class="leaderboard-table">
+              <thead><tr><th scope="col">Hạng</th><th scope="col">Kỳ thủ</th><th scope="col">Elo</th><th scope="col">Số ván</th></tr></thead>
+              <tbody id="leaderboard-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
       <details class="hub-panel" id="match-history">
         <summary>Ván đấu của bạn</summary>
         <div id="match-history-list"></div>
