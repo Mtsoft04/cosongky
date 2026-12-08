@@ -1,3 +1,4 @@
+import { variants as gameVariants } from './variants/catalog.mjs'
 import {
   AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableLayoutType, TableRow, TextRun, WidthType
@@ -5,8 +6,8 @@ import {
 import { square } from './rules.mjs'
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
-const variants = { standard: 'Tiêu chuẩn', dark: 'Cờ úp', original: 'Nguyên bản', balanced: 'Cân bằng' }
-const gameNames = { chess: 'Cờ vua', xiangqi: 'Cờ tướng', songky: 'Song Kỳ' }
+const variants = { standard: 'Tiêu chuẩn', dark: 'Cờ úp', original: 'Nguyên bản', balanced: 'Cân bằng', 'chinese-area': 'Tính diện tích kiểu Trung Quốc', kujifunza: 'Bao cho người mới' }
+const gameNames = { chess: 'Cờ vua', xiangqi: 'Cờ tướng', songky: 'Song Kỳ', ...Object.fromEntries(Object.entries(gameVariants).map(([mode, config])=>[mode,config.name])) }
 const modes = { casual: 'Đấu thường', ranked: 'Xếp hạng Elo', ai: 'Đấu với máy' }
 const quality = { best: 'Tốt nhất', good: 'Tốt', inaccuracy: 'Thiếu chính xác', mistake: 'Sai lầm', blunder: 'Sai lầm nghiêm trọng' }
 
@@ -81,7 +82,7 @@ export async function createMatchWord(record, { roomCode, names }) {
     ['Thời lượng', duration(record.total_duration)], ['Nước đi đã ghi', record.ply], ['Khai cuộc', opening]
   ]
   const sides = ['r', 'b']
-  const labels = { r: 'Đỏ', b: 'Lam' }
+  const labels = ['go','gomoku','renju','othello'].includes(record.game_type) ? { r:'Đen', b:'Trắng' } : { r:'Đỏ', b:'Lam' }
   const notationRows = record.move_list.map((move, i) => {
     const tags = [move.capture && 'Ăn quân', move.check && 'Chiếu', move.promotion && 'Phong cấp', quality[move.analysis?.quality]].filter(Boolean)
     return [
@@ -104,7 +105,7 @@ export async function createMatchWord(record, { roomCode, names }) {
     section('Diễn biến nước đi')
   ]
   if (notationRows.length) {
-    content.push(table(['Lượt', 'Phe', 'Nước đi', 'Suy nghĩ', 'Giờ Đỏ', 'Giờ Lam', 'Ghi chú'],
+    content.push(table(['Lượt', 'Phe', 'Nước đi', 'Suy nghĩ', 'Giờ '+labels.r, 'Giờ '+labels.b, 'Ghi chú'],
       notationRows, [650, 850, 1550, 1330, 1080, 1080, 2360]))
   } else content.push(paragraph('Ván chưa có nước đi được ghi.'))
   const statistics = sides.map(side => {

@@ -1,9 +1,12 @@
+import { variants } from './variants/catalog.mjs'
+
 export const games = Object.freeze({
   song: { name: 'Song Kỳ', symbol: '帥', detail: 'Cờ tướng đối đầu cờ vua' },
   sb: { name: 'Song Kỳ cân bằng', symbol: '俥', detail: 'Thế cờ cân bằng cho hai hệ quân' },
   xq: { name: 'Cờ tướng', symbol: '將', detail: 'Đấu cờ tướng trên bàn 9 × 10' },
   up: { name: 'Cờ úp', symbol: '暗', detail: 'Lật quân sau nước đi đầu tiên' },
-  ch: { name: 'Cờ vua', symbol: '♞', detail: 'Đấu cờ vua trên bàn 8 × 8' }
+  ch: { name: 'Cờ vua', symbol: '♞', detail: 'Đấu cờ vua trên bàn 8 × 8' },
+  ...variants
 })
 
 export const sideName = { r: 'Đỏ', b: 'Lam' }

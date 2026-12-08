@@ -44,22 +44,21 @@
         <h2 id="invitation-title">Lời mời vào bàn</h2>
         <div id="invitation-list"></div>
       </section>
-      <div id="game-list" class="game-list"></div>
+      <div id="game-list" class="game-groups"></div>
       <section id="room-list" class="board-list" hidden aria-labelledby="room-list-title">
         <div class="board-list-heading">
           <h2 id="room-list-title">Danh sách bàn</h2>
-          <form id="create-room" class="room-create">
-            <label for="room-opponent">Đối thủ</label>
-            <select id="room-opponent" name="opponent">
-              <option value="human">Người chơi</option>
-              <option value="cpu">Máy</option>
-            </select>
-            <label for="room-time">Đồng hồ</label>
-            <select id="room-time" name="timeControl"></select>
-            <label class="ranked-option"><input id="room-ranked" type="checkbox"> Xếp hạng Elo</label>
-            <button class="hub-primary" type="submit">Tạo bàn</button>
-          </form>
+          <div class="room-clock-filter">
+            <label for="room-filter">Lọc theo đồng hồ</label>
+            <select id="room-filter"><option value="all">Tất cả đồng hồ</option></select>
+          </div>
         </div>
+        <form id="create-room" class="room-create">
+          <label for="room-time">Đồng hồ bàn mới</label>
+          <select id="room-time" name="timeControl"></select>
+          <label class="ranked-option"><input id="room-ranked" type="checkbox"> Xếp hạng Elo</label>
+          <button class="hub-primary" type="submit">Tạo bàn</button>
+        </form>
         <div id="room-rows" aria-live="polite">Đang tải danh sách bàn…</div>
       </section>
       <section class="leaderboard hub-panel" id="leaderboard" aria-labelledby="leaderboard-title">
@@ -82,7 +81,7 @@
     <aside class="hub-sidebar">
       <section class="hub-panel" aria-labelledby="online-title">
         <h2 id="online-title"><span class="presence-mark" aria-hidden="true"></span> Đang online <span id="online-count"></span></h2>
-        <div id="online-list">Đang tải…</div>
+        <div id="online-list" class="online-scroll" tabindex="0" aria-label="Cuộn danh sách kỳ thủ online">Đang tải…</div>
       </section>
       <details class="hub-panel" id="match-history">
         <summary>Ván đấu của bạn</summary>

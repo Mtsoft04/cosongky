@@ -177,8 +177,13 @@ app.get('/assets/:file', (req, res) => {
   res.sendFile(req.params.file, { root: root + 'auth' })
 })
 app.get('/game/:file', (req, res) => {
-  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs', 'time-controls.mjs', 'profile-ui.mjs'].includes(req.params.file)) return res.sendStatus(404)
+  if (!['lobby.css', 'lobby.mjs', 'rules.mjs', 'client.mjs', 'time-controls.mjs', 'profile-ui.mjs', 'variant-board.mjs', 'variant-board.css'].includes(req.params.file)) return res.sendStatus(404)
   res.sendFile(req.params.file, { root: root + 'game' })
+})
+app.get('/game/variants/:file', (req, res) => {
+  const files = ['catalog.mjs', 'index.mjs', 'stones.mjs', 'star.mjs', 'draughts.mjs', 'sowing.mjs', 'royal.mjs']
+  if (!files.includes(req.params.file)) return res.sendStatus(404)
+  res.sendFile(req.params.file, { root: root + 'game/variants' })
 })
 app.use('/api/game', createRoomRouter({ pool, currentUser }))
 app.use('/api/profile', createProfileRouter({ pool, currentUser }))

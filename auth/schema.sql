@@ -37,7 +37,7 @@ ALTER TABLE songky_oauth_requests ADD COLUMN IF NOT EXISTS session_hash text;
 
 CREATE TABLE IF NOT EXISTS songky_rooms (
   code text PRIMARY KEY CHECK (code ~ '^[A-F0-9]{8}$'),
-  mode text NOT NULL CHECK (mode IN ('song', 'sb', 'xq', 'up', 'ch')),
+  mode text NOT NULL,
   host_id bigint NOT NULL REFERENCES songky_users(id) ON DELETE CASCADE,
   guest_id bigint REFERENCES songky_users(id) ON DELETE SET NULL,
   opponent text NOT NULL CHECK (opponent IN ('human', 'cpu')),
@@ -48,6 +48,12 @@ CREATE TABLE IF NOT EXISTS songky_rooms (
   CHECK (host_id IS DISTINCT FROM guest_id),
   CHECK (opponent = 'human' OR guest_id IS NULL)
 );
+
+ALTER TABLE songky_rooms DROP CONSTRAINT IF EXISTS songky_rooms_mode_check;
+ALTER TABLE songky_rooms ADD CONSTRAINT songky_rooms_mode_check CHECK (mode IN (
+  'song', 'sb', 'xq', 'up', 'ch', 'shogi', 'janggi', 'makruk', 'sittuyin', 'go', 'caro',
+  'gomoku', 'renju', 'othello', 'hex', 'draughts', 'checkers', 'chinese', 'oaq', 'kalah', 'oware', 'bao'
+));
 
 CREATE INDEX IF NOT EXISTS songky_rooms_browse_idx
   ON songky_rooms (mode, updated_at DESC) WHERE closed_at IS NULL;

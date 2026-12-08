@@ -46,9 +46,15 @@ Thêm cấu hình SMTP vào cùng môi trường Production để bật đăng k
 
 ## Chơi trong sảnh
 
-1. Chọn trò chơi rồi chọn bàn trong danh sách hoặc bấm **Tạo bàn**. Người tạo bàn ngồi ghế Đỏ.
+1. Chọn trò chơi, dùng **Lọc theo đồng hồ** để chọn bàn phù hợp hoặc bấm **Tạo bàn**. Người tạo bàn ngồi ghế Đỏ.
 2. Ở bàn đấu người, người thứ hai mở bàn và chọn **Ngồi ghế Lam**. Chủ bàn có thể sao chép mã hoặc mời một người trong danh sách **Đang online**. Người nhận mở lời mời từ sảnh hoặc bàn đang xem.
-3. Để đấu máy, chọn **Máy** khi tạo bàn hoặc bấm **Chơi với máy** trước khi có người ngồi ghế Lam và ván bắt đầu.
+3. Mở **Tập luyện** để chọn loại cờ, cấp độ máy và phe bạn cầm.
+
+Sảnh chia nhóm cờ tướng các nước, chiếm đất và nối điểm, cờ đam và cờ nhảy, cờ gieo hạt. Mỗi loại có bàn online hai ghế, chế độ xem và tập luyện với máy. Với **Cờ nhảy Trung Quốc**, chọn **Cùng thiết bị** trong Tập luyện để chơi từ 2 đến 6 người.
+
+- **Cờ vây 19 × 19.** Tính diện tích kiểu Trung Quốc, Trắng được cộng 7,5 điểm, áp dụng luật cấm lặp lại thế bàn. Sau hai lượt bỏ liên tiếp, đồng hồ dừng và hai bên đánh dấu nhóm quân chết, xác nhận điểm hoặc tiếp tục đánh. [Đối chiếu luật Cờ vây](https://britgo.org/rules/compare.html).
+- **Caro, Gomoku và Renju.** Caro cần đúng năm quân và tối thiểu một đầu mở. Gomoku cho phép chuỗi dài hơn năm. Renju dùng khai cuộc tự do, áp dụng các nước cấm cho Đen. [Luật Renju](https://www.renju.se/rif/rifrules.htm).
+- **Ô ăn quan và Bao.** Ô ăn quan tính một quan bằng mười dân. Bao dùng biến thể la kujifunza với hai hạt mỗi hố lúc bắt đầu. [Luật Ô ăn quan](https://colorvietnam.com/o-an-quan), [luật Bao](https://en.wikipedia.org/wiki/Bao_(game)#Rules).
 
 Neon lưu ghế, thế cờ, lịch sử nước đi và lời mời. Trình duyệt cập nhật trạng thái định kỳ để ứng dụng có thể chạy trên Vercel. Làm mới hoặc mở lại bàn bằng mã để tiếp tục ván. Chạy `npm run db:init` để tạo bảng bàn chơi và danh sách online khi cập nhật từ phiên bản cũ.
 

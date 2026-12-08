@@ -127,7 +127,9 @@
 }
 .board-list h2, .hub-panel h2 { font: 700 18px var(--hub-serif); margin: 0; }
 .board-list-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 13px; }
-.room-create { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.room-clock-filter, .room-create { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.room-clock-filter label { color: var(--hub-muted); font-size: 12px; font-weight: 600; }
+.room-create { padding: 10px 0; border-top: 1px solid var(--hub-line); }
 .room-create label { margin: 0 2px 0 0; }
 .room-create .ranked-option { display: inline-flex; align-items: center; gap: 5px; }
 .room-create .ranked-option input { min-height: 0; }
@@ -145,9 +147,11 @@
 .room-row > a { margin-inline-start: auto; font-weight: 700; color: var(--hub-green); }
 .room-row-name { font-weight: 700; }
 .room-row-meta { color: var(--hub-muted); font-size: 13px; }
+.room-row-clock { display: inline-block; margin-top: 3px; color: var(--hub-green); font-size: 12px; }
 .room-pill { margin-inline-start: auto; color: var(--hub-muted); font-size: 12px; }
 .presence-person, .invitation-row { margin-top: 8px; padding-bottom: 0; }
 .presence-person > span, .invitation-row > span { flex: 1 1 90px; min-width: 0; overflow-wrap: anywhere; }
+.online-scroll { max-height: 355px; overflow-y: auto; }
 .invitation-row a, .room-layout .invitation-row a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .invitation-row button, .presence-person button { min-height: 32px; font-size: 12px; }
 .presence-mark { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3a815b; vertical-align: 2px; }
@@ -277,3 +281,6 @@
 .profile-stats { display: grid; gap: 8px; margin: 13px 0; }
 .profile-stats div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--hub-line); }
 .profile-stats dd { font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; }
+
+.game-group-title { margin: 1.1em 0 .6em; font-size: 1rem; }
+.game-group-title:first-child { margin-top: 0; }

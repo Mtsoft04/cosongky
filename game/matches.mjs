@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { createRules, otherSide, sideName, square, X, Y } from './rules.mjs'
+import { createRules, otherSide, square, X, Y } from './rules.mjs'
 import { timeControls } from './time-controls.mjs'
+import { gameSideName, variants } from './variants/catalog.mjs'
+import { variantRules } from './variants/index.mjs'
 import openings from './chess-openings.json' with { type: 'json' }
 
 export const engineVersion = 'songky-rules-1'
 export const gameClasses = {
   ch: ['chess', 'standard'], xq: ['xiangqi', 'standard'], up: ['xiangqi', 'dark'],
-  song: ['songky', 'original'], sb: ['songky', 'balanced']
+  song: ['songky', 'original'], sb: ['songky', 'balanced'],
+  ...Object.fromEntries(Object.keys(variants).map(mode=>[mode,[mode,mode==='go'?'chinese-area':mode==='bao'?'kujifunza':'standard']]))
 }
 const sides = ['r', 'b']
 const iso = now => new Date(now).toISOString()
@@ -35,7 +38,7 @@ export function createMatch(room, timeKey = 'none', ranked = false) {
     proposal: null,
     paused_at: null,
     events: [],
-    engine_version: engineVersion,
+    engine_version: room.game.variant ? 'songky-variants-1' : engineVersion,
     ai_level: room.opponent === 'cpu' ? 1 : null,
     telemetry: {}
   }
@@ -138,7 +141,7 @@ export function resolveTimeout(room, now) {
   const { clock, time_control, turn_started_at } = game.match
   const stored = clock[game.turn]
   const deadline = turn_started_at + time_control.delay_ms + stored.main_ms + stored.periods * time_control.period_ms
-  endMatch(game, winner, 'timeout', sideName[winner] + ' thắng: đối phương hết giờ.', deadline)
+  endMatch(game, winner, 'timeout', gameSideName(match.game_type,winner) + ' thắng: đối phương hết giờ.', deadline)
   return true
 }
 
@@ -165,6 +168,10 @@ function fen(mode, game) {
 }
 
 function boardRecord(mode, game) {
+  if (game.variant) {
+    const { seen, ...position } = game.variant
+    return { board_state: JSON.stringify(position), board_state_format: 'songky-variant' }
+  }
   const position = fen(mode, game)
   if (position) return { board_state: position, board_state_format: 'FEN' }
   const pieces = game.board.map(piece => piece?.length > 3 ? piece.slice(0, 3) + '?' : piece)
@@ -275,17 +282,69 @@ export function applyMatchMove(game, rules, mode, from, to, promotion, now, anal
   return true
 }
 
+export function applyVariantMatchMove(game, mode, action, now) {
+  if (!action || Array.isArray(action) || typeof action !== 'object') return false
+  const result = variantRules(mode).apply(game.variant, action)
+  if (!result) return false
+  const match = game.match, side = game.turn
+  const scoring = game.variant.phase === 'score'
+  const reading = !scoring && match.clock && clockReading(match, side, now)
+  if (reading?.expired) return false
+  if (match.game_mode === 'casual') {
+    game.undo = { variant: game.variant, board: game.board, clock: match.clock && structuredClone(match.clock) }
+  }
+  if (match.proposal) {
+    match.events.push({ type: match.proposal.type + '_expired_by_move', side, at: iso(now) })
+    match.proposal = null
+  }
+  if (match.draw_offer?.side === otherSide(side)) {
+    match.events.push({ type:'draw_declined_by_move', side, at:iso(now) })
+    match.draw_offer = null
+  }
+  if (reading) {
+    match.clock[side] = { main_ms: reading.main_ms + match.time_control.increment_ms, periods: reading.periods }
+  }
+  const path = action.kind === 'path' && Array.isArray(action.path) ? action.path : null
+  const origin = path ? path[0] : action.from
+  const target = path ? path.at(-1) : action.to
+  const from = Number.isInteger(origin) ? origin : null
+  const to = Number.isInteger(target) ? target : null
+  const piece = game.board[from]
+  game.variant = result.state
+  game.board = result.state.board
+  game.turn = result.state.turn
+  const think = match.turn_started_at === null ? null : Math.max(0, now-match.turn_started_at)
+  game.moves.push({
+    piece: typeof piece === 'string' ? piece : null, from, to, side, capture: Boolean(result.capture),
+    promotion: result.promotion ?? null, check: Boolean(result.check),
+    ply: game.moves.length+1, move_number: Math.floor(game.moves.length/2)+1,
+    notation: result.note, notation_format:'coordinates', move_think_time:think,
+    played_at:iso(now), remaining_time:displayedClocks(match,null,now),
+    ...boardRecord(mode, game)
+  })
+  match.turn_started_at = game.variant.phase === 'score' || (scoring && result.outcome) ? null : now
+  if (result.outcome) {
+    const { winner, reason, label, scores } = result.outcome
+    endMatch(game, winner, reason, label, now)
+    if (scores) match.outcome.scores = scores
+  }
+  return true
+}
+
 export function takeBack(game, now) {
   const move = game.moves.pop()
   const previous = game.undo
-  const current = game.board.join(',') + ':' + game.turn
-  if (--game.positions[current] === 0) delete game.positions[current]
+  if (previous.variant) game.variant = previous.variant
+  else {
+    const current = game.board.join(',') + ':' + game.turn
+    if (--game.positions[current] === 0) delete game.positions[current]
+    game.halfmoves = previous.halfmoves
+  }
   game.board = previous.board
   game.turn = move.side
-  game.halfmoves = previous.halfmoves
   game.undo = null
   game.match.clock = previous.clock
-  game.match.turn_started_at = now
+  game.match.turn_started_at = game.variant?.phase === 'score' ? null : now
   game.match.draw_offer = null
   return move
 }
